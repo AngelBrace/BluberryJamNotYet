@@ -930,7 +930,7 @@ public sealed class BrowserBookmark
         new() { Title = "Moonlander", Url = "http://moonlander.seb.ly/" },
         new() { Title = "Pac-Man", Url = "https://www.google.com/logos/2010/pacman10-i.html" },
         new() { Title = "Torus", Url = "https://www.benjoffe.com/code/games/torus/" },
-        new() { Title = "BluberryJam", Url = "https://angelbrace.github.io/BluberryJam/" }
+        new() { Title = "BluberryJam", Url = "https://angelbrace.github.io/BluberryJam-Guide/" }
     ];
 }
 

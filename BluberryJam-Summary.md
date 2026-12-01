@@ -2,7 +2,7 @@
 
 BluberryJam reads Twitch and YouTube live chat together. Windows is a window. Android is a phone or tablet app. You still type in your chat client.
 
-The behavior is written in [ReadMe.md](ReadMe.md). The interactive guide is [DevHelper/BluberryJam-guide.html](DevHelper/BluberryJam-guide.html). That guide matches this copy. The published page at https://angelbrace.github.io/BluberryJam/ is the same guide.
+The behavior is written in [ReadMe.md](ReadMe.md). The interactive guide is [DevHelper/BluberryJam-guide.html](DevHelper/BluberryJam-guide.html). That guide matches this copy. The published page at https://angelbrace.github.io/BluberryJam-Guide/ is the same guide.
 
 ## What is in this copy
 

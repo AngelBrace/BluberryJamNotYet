@@ -4,7 +4,7 @@ BluberryJam reads Twitch and YouTube live chat together. Windows is a window. Wh
 
 The chat tabs are the rooms only. On Windows, the 'Browser' tab can show the stream. Browser, Highlights, ScratchPad, and ForgetMeNot show their pictures on the tab. Twitch IRC Chat shows the purple IRC picture, then Chat.
 
-An interactive mock of both apps is at https://angelbrace.github.io/BluberryJam/. The guide in DevHelper matches this copy.
+An interactive mock of both apps is at https://angelbrace.github.io/BluberryJam-Guide/. The guide in DevHelper matches this copy.
 
 ## What it does
 
