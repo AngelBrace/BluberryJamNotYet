@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>BluberryJam phone</title>
+<style>
+:root{
+  --window:#0e0e10;--bar:#18181b;--text:#efeff1;--muted:#aaaaaa;--line:#2f2f35;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;background:#07080c;color:var(--text);font:16px/1.4 system-ui,Segoe UI,sans-serif}
+body{padding:20px 14px 40px}
+h1{margin:0 0 6px;font-size:1.4rem}
+.lead{margin:0 auto 16px;max-width:40rem;color:#b8b8c0}
+.phone{
+  width:min(100%,420px);height:760px;margin:0 auto;display:flex;flex-direction:column;
+  background:var(--window);border:1px solid var(--line);border-radius:28px;overflow:hidden;
+  box-shadow:0 24px 70px rgba(0,0,0,.45)
+}
+.top{background:var(--bar);padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px}
+.top row,.bar{display:flex;align-items:center;gap:6px}
+.title{flex:1;font-weight:650;font-size:1.15rem}
+button{
+  font:inherit;color:var(--text);background:var(--bar);border:1px solid #3a3a3d;border-radius:10px;
+  padding:10px 12px;min-height:44px;cursor:pointer
+}
+button.on{background:#3a3a3d;color:#fff}
+button.stop{flex:1;padding:8px 4px}
+.stage{flex:1;position:relative;overflow:hidden;touch-action:pan-y}
+.reel{height:100%;display:flex;will-change:transform}
+.page{flex:0 0 auto;min-width:0;height:100%;display:flex;flex-direction:column;background:var(--window);overflow:hidden}
+.picture{
+  width:100%;aspect-ratio:16/9;background:#000;color:#efeff1;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:12px
+}
+.full{flex:1;background:#000;display:flex;align-items:center;justify-content:center}
+.full .picture{width:100%}
+.log{flex:1;overflow:auto;padding:8px}
+.row{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px}
+.time{color:var(--muted);font-size:12px;padding-top:4px}
+.name{border:2px solid #7a7a86;border-radius:6px;padding:1px 6px;font-weight:700;background:transparent;color:inherit}
+.say{flex:1}
+.composer{display:flex;gap:8px;padding:8px;background:var(--bar)}
+.composer input{flex:1;min-height:48px;border-radius:18px;border:1px solid var(--line);background:#101014;color:var(--text);padding:0 14px;font:inherit}
+.composer button{border-radius:18px}
+.status{padding:6px 12px;background:var(--bar);color:var(--muted);font-size:12px}
+.setup{position:absolute;inset:0;overflow:auto;background:var(--window);padding:12px 12px 24px}
+.setup h2{margin:14px 0 6px;font-size:15px}
+.setup p{margin:0 0 8px;color:var(--muted);font-size:13px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.note{
+  min-width:92px;border:0;border-radius:8px;padding:8px 10px;font-weight:650
+}
+.cards{width:min(100%,420px);margin:14px auto 0;display:grid;gap:10px}
+.cards article{background:#12141b;border:1px solid #2a2e38;border-radius:12px;padding:12px 14px}
+.cards h2{margin:0 0 4px;font-size:15px}
+.cards p{margin:0;color:#b8b8c0}
+</style>
+</head>
+<body>
+<h1>BluberryJam phone</h1>
+<p class="lead">This page is the Android app. Swipe the screen. UI opens Chat, YouTube, and Stream at the top. Setup closes when you tap it again.</p>
+<div class="phone" id="phone">
+  <div class="top">
+    <div class="bar">
+      <div class="title" id="title">Chat</div>
+      <button type="button" id="videoBtn" hidden>Video</button>
+      <button type="button" id="ui">UI</button>
+      <button type="button" id="setupBtn">Setup</button>
+    </div>
+    <div class="bar" id="stops" hidden>
+      <button type="button" class="stop" data-go="chat">Chat</button>
+      <button type="button" class="stop" data-go="youtube">YouTube</button>
+      <button type="button" class="stop" data-go="watch">Stream</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="reel" id="reel"></div>
+    <div class="setup" id="setup" hidden>
+      <h2>Twitch Chat</h2>
+      <p>BluberryJam is the list with a color around each name. Twitch is the web page on that same stop.</p>
+      <div class="choices">
+        <button type="button" id="pickDuo" class="on">BluberryJam</button>
+        <button type="button" id="pickTwitch">Twitch</button>
+      </div>
+      <h2>Stream</h2>
+      <p>With chat keeps the picture above the lines. Fullscreen opens the picture on its own.</p>
+      <div class="choices">
+        <button type="button" id="pickSplit" class="on">With chat</button>
+        <button type="button" id="pickFull">Fullscreen</button>
+      </div>
+      <h2>Default color notes</h2>
+      <p>Tap a color to hear its note. The tap stays quiet.</p>
+      <div class="choices" id="notes"></div>
+      <h2>Logs</h2>
+      <p>All, the Twitch log, the YouTube log, Chat Bubbles, Word Bubbles, Highlights, and the scratch pad live here. IRC sign-in lives here too. IRC lists the names in the channel. A chat line leaves that list as it is.</p>
+    </div>
+  </div>
+  <div class="composer" id="composer">
+    <input id="draft" type="text" placeholder="Say something" aria-label="Say something"/>
+    <button type="button" id="send">Chat</button>
+  </div>
+  <div class="status" id="status">Won_Won_99 is not live.</div>
+</div>
+<div class="cards">
+  <article>
+    <h2>Swipe</h2>
+    <p>Right from Chat opens Full screen. Left opens YouTube, then Stream. The name at the top changes as the page crosses the middle.</p>
+  </article>
+  <article>
+    <h2>The picture</h2>
+    <p>The 16:9 frame is the live stream. When the channel is off, the frame says so. Old clips open in Chrome at the channel’s clips page.</p>
+  </article>
+  <article>
+    <h2>Chat</h2>
+    <p>The message line stays under the chat pages. Chat sends the line. Full screen hides that line so the picture has the room.</p>
+  </article>
+</div>
+<script>
+const notes = [
+  ["Orange", "#ff9800", "#111", 523.25],
+  ["Yellow", "#ffeb3b", "#111", 587.33],
+  ["Green", "#69f0ae", "#111", 659.25],
+  ["Aquamarine", "#7fffd4", "#111", 698.46],
+  ["Light pink", "#ffb6c1", "#111", 783.99],
+  ["Purple", "#7e57c2", "#fff", 880],
+  ["Red", "#e53935", "#fff", 987.77]
+];
+const names = {
+  "stream-full": "Full screen",
+  "twitch-chat": "Chat",
+  "twitch-page": "Twitch",
+  "youtube-chat": "YouTube",
+  stream: "Stream"
+};
+const lines = {
+  "twitch-chat": [
+    ["22:17:38", "Won_Won_99", "#ff7f50", "wait"],
+    ["22:17:39", "Won_Won_99", "#ff7f50", "what void"],
+    ["22:17:44", "PureBlood_Prince", "#00ff7f", "LUL"],
+    ["22:17:55", "Granger_Books", "#ff69b4", "ron put the slice down"],
+    ["22:18:01", "Potter_Official", "#1e90ff", "died in apex"]
+  ],
+  "twitch-page": [
+    ["22:17:38", "Won_Won_99", "#ff7f50", "wait"],
+    ["22:17:45", "PureBlood_Prince", "#00ff7f", "your own brothers just killed your stream"],
+    ["22:18:20", "WeasleyTwins_TV", "#daa520", "worth the 50"]
+  ],
+  "youtube-chat": [
+    ["22:17:15", "Mithrandir_Grey_Hat", "#c4b6dc", "slow mode on. next person to say yam or tater gets a 10 minute timeout."],
+    ["22:17:22", "Smeagol_Raw_And_Wriggling", "#e53935", "potatoes?!"],
+    ["22:17:32", "Sam_Gardener_99", "#69f0ae", "look who got into the chat"]
+  ],
+  stream: [
+    ["22:17:41", "Won_Won_99", "#ff7f50", "why is the slice glowing purple"],
+    ["22:17:56", "Granger_Books", "#ff69b4", "that crust is radioactive"],
+    ["22:18:21", "WeasleyTwins_TV", "#daa520", "spam POGGERS for the void pizza king"]
+  ]
+};
+let chatVideo = true;
+let duo = true;
+let fullStream = false;
+let setup = false;
+let uiOpen = false;
+let index = 1;
+let before = "twitch-chat";
+let drag = null;
+
+const reel = document.getElementById("reel");
+const stage = document.getElementById("stage");
+const title = document.getElementById("title");
+const stops = document.getElementById("stops");
+const composer = document.getElementById("composer");
+const status = document.getElementById("status");
+const setupEl = document.getElementById("setup");
+
+function chatId(){ return duo ? "twitch-chat" : "twitch-page"; }
+function pages(){
+  const list = ["stream-full", chatId(), "youtube-chat"];
+  if (!fullStream) list.push("stream");
+  return list;
+}
+function picture(){
+  return '<div class="picture">Won_Won_99 is not live.</div>';
+}
+function rows(id){
+  return (lines[id] || []).map(function(row){
+    return '<div class="row"><span class="time">' + row[0] + '</span><span class="name" style="border-color:' + row[2] + '">' + row[1] + '</span><span class="say">' + row[3] + '</span></div>';
+  }).join("");
+}
+function pageHtml(id){
+  if (id === "stream-full") return '<section class="page"><div class="full">' + picture() + '</div></section>';
+  if (id === "stream") return '<section class="page">' + picture() + '<div class="log">' + rows(id) + '</div></section>';
+  if (id === "twitch-chat") return '<section class="page">' + (chatVideo ? picture() : "") + '<div class="log">' + rows(id) + '</div></section>';
+  return '<section class="page"><div class="log">' + rows(id) + '</div></section>';
+}
+function render(){
+  const list = pages();
+  if (index >= list.length) index = list.length - 1;
+  reel.innerHTML = list.map(pageHtml).join("");
+  place(0);
+  paint();
+}
+function place(extra){
+  const width = stage.clientWidth || 1;
+  const list = pages();
+  reel.style.width = (list.length * width) + "px";
+  Array.prototype.forEach.call(reel.children, function(page){
+    page.style.width = width + "px";
+  });
+  reel.style.transform = "translateX(" + ((-index * width) + extra) + "px)";
+}
+function facing(extra){
+  const list = pages();
+  const width = stage.clientWidth || 1;
+  const at = Math.round(index - (extra / width));
+  return list[Math.max(0, Math.min(list.length - 1, at))];
+}
+function paint(){
+  const id = setup ? "setup" : pages()[index];
+  title.textContent = setup ? "Setup" : (names[id] || "BluberryJam");
+  const videoBtn = document.getElementById("videoBtn");
+  videoBtn.hidden = setup || id !== "twitch-chat";
+  videoBtn.classList.toggle("on", chatVideo);
+  document.getElementById("ui").classList.toggle("on", uiOpen);
+  document.getElementById("setupBtn").classList.toggle("on", setup);
+  stops.hidden = !uiOpen;
+  setupEl.hidden = !setup;
+  const showBox = !setup && (id === "twitch-chat" || id === "twitch-page" || id === "youtube-chat" || id === "stream");
+  composer.hidden = !showBox;
+  document.getElementById("send").textContent = "Chat";
+  Array.prototype.forEach.call(stops.children, function(button){
+    const go = button.getAttribute("data-go");
+    const on = (go === "chat" && (id === "twitch-chat" || id === "twitch-page"))
+      || (go === "youtube" && id === "youtube-chat")
+      || (go === "watch" && (id === "stream" || id === "stream-full"));
+    button.classList.toggle("on", on);
+  });
+  document.getElementById("pickDuo").classList.toggle("on", duo);
+  document.getElementById("pickTwitch").classList.toggle("on", !duo);
+  document.getElementById("pickSplit").classList.toggle("on", !fullStream);
+  document.getElementById("pickFull").classList.toggle("on", fullStream);
+}
+function go(id){
+  setup = false;
+  const list = pages();
+  const at = list.indexOf(id);
+  if (at >= 0) index = at;
+  render();
+}
+function showSetup(){
+  if (setup){
+    setup = false;
+    const back = pages().indexOf(before);
+    index = back >= 0 ? back : 1;
+    render();
+    return;
+  }
+  before = pages()[index];
+  setup = true;
+  paint();
+}
+
+document.getElementById("videoBtn").onclick = function(){
+  chatVideo = !chatVideo;
+  status.textContent = chatVideo ? "The picture is on." : "The picture is hidden. The sound stays on.";
+  render();
+};
+document.getElementById("ui").onclick = function(){
+  uiOpen = !uiOpen;
+  paint();
+};
+document.getElementById("setupBtn").onclick = showSetup;
+document.getElementById("pickDuo").onclick = function(){ duo = true; render(); };
+document.getElementById("pickTwitch").onclick = function(){ duo = false; render(); };
+document.getElementById("pickSplit").onclick = function(){ fullStream = false; render(); };
+document.getElementById("pickFull").onclick = function(){ fullStream = true; go("stream-full"); };
+Array.prototype.forEach.call(stops.children, function(button){
+  button.onclick = function(){
+    const goTo = button.getAttribute("data-go");
+    if (goTo === "chat") go(chatId());
+    else if (goTo === "youtube") go("youtube-chat");
+    else go(fullStream ? "stream-full" : "stream");
+  };
+});
+document.getElementById("send").onclick = function(){
+  const input = document.getElementById("draft");
+  const text = input.value.trim();
+  if (!text) return;
+  const id = pages()[index];
+  if (!lines[id]) return;
+  const now = new Date();
+  let hour = now.getHours() % 12;
+  if (hour === 0) hour = 12;
+  const minute = String(now.getMinutes()).padStart(2, "0");
+  const mark = now.getHours() < 12 ? "AM" : "PM";
+  lines[id].push([hour + ":" + minute + " " + mark, "Gryffindor_Fanboy_Colin", "#ff4500", text]);
+  input.value = "";
+  status.textContent = "Sent.";
+  render();
+};
+
+notes.forEach(function(note){
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "note";
+  button.textContent = note[0];
+  button.style.background = note[1];
+  button.style.color = note[2];
+  button.onclick = function(){
+    const audio = new AudioContext();
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.value = note[3];
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    gain.gain.setValueAtTime(0.0001, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.2, audio.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.45);
+    osc.start();
+    osc.stop(audio.currentTime + 0.46);
+    status.textContent = note[0] + " plays.";
+  };
+  document.getElementById("notes").appendChild(button);
+});
+
+stage.addEventListener("pointerdown", function(event){
+  if (setup || event.pointerType === "mouse" && event.button !== 0) return;
+  drag = { x: event.clientX, y: event.clientY, dx: 0, lock: null, id: event.pointerId };
+});
+stage.addEventListener("pointermove", function(event){
+  if (!drag || drag.id !== event.pointerId) return;
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  if (drag.lock === null && Math.hypot(dx, dy) > 12) drag.lock = Math.abs(dx) > Math.abs(dy);
+  if (drag.lock){
+    drag.dx = dx;
+    const list = pages();
+    const width = stage.clientWidth || 1;
+    const min = -(list.length - 1 - index) * width;
+    const max = index * width;
+    drag.dx = Math.max(min, Math.min(max, drag.dx));
+    place(drag.dx);
+    title.textContent = names[facing(drag.dx)] || "BluberryJam";
+  }
+});
+function endDrag(event){
+  if (!drag || drag.id !== event.pointerId) return;
+  if (drag.lock){
+    const width = stage.clientWidth || 1;
+    const shifted = index - (drag.dx / width);
+    const list = pages();
+    index = Math.max(0, Math.min(list.length - 1, Math.round(shifted)));
+  }
+  drag = null;
+  place(0);
+  paint();
+}
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+window.addEventListener("resize", function(){ place(0); });
+render();
+</script>
+</body>
+</html>

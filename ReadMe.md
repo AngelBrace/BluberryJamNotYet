@@ -39,4 +39,4 @@ An interactive mock of both apps is at https://angelbrace.github.io/BluberryJam-
 ## Run
 
 - Windows: install `BluberryJam-1.0.0-Setup.exe`, or run `BluberryJam.exe` from a publish folder. Build the setup with `DevHelper\Build-BluberryJam-Installer.ps1` (see `DevHelper\Install-BluberryJam-Windows.md`).
-- Android: install `BluberryJam.apk` (1.0) over the app already on the phone. Logs, the scratch pad, and the saved rooms stay. Uninstalling the app removes that folder.
+- Android: install `BluberryJam.apk` (1.0) over the app already on the phone, DuoChat included. Logs, the scratch pad, and the saved rooms stay. Uninstalling the app removes that folder. The phone reads YouTube chat directly, like Windows, and Twitch EventSub signs in from Setup with a code at twitch.tv/activate.
