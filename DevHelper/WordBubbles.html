@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>BluberryJam word bubbles</title>
+<style>
+:root{--bg:#0b1020;--panel:#151b2e;--ink:#e8eefc;--muted:#9aa6c2;--line:#2a3554;--accent:#7aa2ff;--accent-2:#5eead4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 15% -10%,#1a2450 0%,var(--bg) 55%);color:var(--ink);font-family:Segoe UI,system-ui,sans-serif}
+body{display:grid;grid-template-rows:auto auto 1fr auto;min-height:100%}
+header,footer{padding:14px 20px}
+header h1{margin:0 0 4px;font-size:1.25rem;font-weight:650}
+header p,footer{margin:0;color:var(--muted);font-size:.92rem;line-height:1.45}
+.setup{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;padding:0 16px 12px}
+@media(max-width:900px){.setup{grid-template-columns:1fr}}
+.card{background:color-mix(in srgb,var(--panel) 92%,black);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card h2{margin:0;font-size:.86rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text],textarea,select{background:#0c1222;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+input[type=text]{min-width:180px;flex:1}
+textarea{width:100%;min-height:90px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem}
+button,select{background:#222b44;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button.primary{background:#2b4b9a;border-color:#3d63c4}
+button.on{background:#2b4b9a;color:#fff}
+.stage{position:relative;margin:0 16px 12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0a0e1a;min-height:0}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.dragging{cursor:grabbing}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 12px;background:color-mix(in srgb,var(--panel) 88%,black);border-bottom:1px solid var(--line)}
+.controls label{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--muted)}
+input[type=range]{width:160px;accent-color:var(--accent)}
+.stat{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--accent-2);font-size:.86rem}
+.hint{position:absolute;right:12px;bottom:10px;color:#7d89a8;font-size:.75rem;pointer-events:none}
+.tip{position:absolute;pointer-events:none;display:none;background:#10182c;border:1px solid var(--line);color:var(--ink);padding:6px 8px;border-radius:8px;font-size:.8rem;z-index:6;max-width:min(520px,72vw)}
+#cite{position:absolute;display:none;pointer-events:auto;background:#10182c;border:1px solid var(--line);color:var(--ink);padding:6px 8px;border-radius:8px;font-size:.8rem;z-index:7;max-width:min(520px,72vw)}
+#citeHead{margin-bottom:4px;color:#5eead4}
+#citeLines{max-height:180px;overflow:auto;border-top:1px solid var(--line);padding-top:4px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.72rem;line-height:1.4}
+#citeLines div{padding:3px 0;color:#c9d4ee}
+.err{color:#ff9aa2;font-size:.85rem;min-height:1.1em}
+.findbox{display:flex;align-items:center;gap:6px}
+#wordPick{width:160px;background:#0c1222;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+</style>
+</head>
+<body>
+<header>
+<h1>BluberryJam word bubbles</h1>
+<p>A companion for a saved BluberryJam log. It packs every word from that file into a bubble, so the live app can keep its smaller picture. Choose <code>BluberryJam-date.txt</code> or <code>BluberryJam-date.log</code> from the Logs folder, or paste the lines.</p>
+</header>
+<section class="setup">
+<div class="card">
+<h2>Who to scan</h2>
+<div class="row">
+<input id="username" type="text" placeholder="One nickname, or blank for everyone" autocomplete="off"/>
+<label title="Hide common words, and any word shorter than 4 letters. Names that start with @ stay."><input id="commonFilter" type="checkbox" checked/> Common Words Filter</label>
+</div>
+<div class="row" id="rooms">
+<button type="button" data-room="all" class="on">All</button>
+<button type="button" data-room="twitch">Twitch</button>
+<button type="button" data-room="youtube">YouTube</button>
+</div>
+<div class="row">
+<button type="button" id="pick" title="Starts in Documents\BluberryJam\Logs">Choose File</button>
+<input id="file" type="file" accept=".log,.txt" hidden/>
+<button id="sample">Load sample</button>
+<button id="build" class="primary">Build</button>
+</div>
+<div class="err" id="err"></div>
+</div>
+<div class="card">
+<h2>Log</h2>
+<textarea id="log" placeholder="[11:49] twitch UnicronHound: hello chat"></textarea>
+</div>
+</section>
+<div class="stage">
+<div class="controls">
+<label>show first <input id="nSlider" type="range" min="1" max="1" value="1"/> <span id="nVal">1</span> / <span id="nMax">0</span></label>
+<label><input id="chain" type="checkbox"/> touch lines</label>
+<label><input id="rawText" type="checkbox"/> Raw Text</label>
+<label>color <select id="palette"><option value="aurora">aurora</option><option value="heat">heat</option><option value="ink">monochrome</option></select></label>
+<div class="findbox">
+<input id="wordPick" type="search" placeholder="find word…" autocomplete="off"/>
+</div>
+<button id="copyWord" type="button">Copy</button>
+<button id="animate" class="primary">Animate</button>
+<button id="resetView">Reset view</button>
+<div class="stat" id="stat">Load a log</div>
+</div>
+<canvas id="cv"></canvas>
+<div class="hint">Left click selects. Middle or right drag pans. Wheel zooms.</div>
+<div class="tip" id="tip"><div id="tipHead"></div></div>
+<div id="cite"><div id="citeHead"></div><div id="citeLines"></div></div>
+</div>
+<footer>Open a saved BluberryJam log. Windows keeps those files in Documents\BluberryJam\Logs. Choose the file, then this page packs it once. A long day can take a moment. The slider starts at every word and can show fewer.</footer>
+<script>
+const EPS = 1e-7;
+const COMMON = new Set("a about above after again against all almost already also although always am an and another any are aren't as at be because been before being below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each either else enough even ever every few for from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's however i i'd i'll i'm i've if in into is isn't it it's its itself just less let's little many me more most much mustn't my myself nearly neither never no nor not now of off often on once only or other others ought our ours ourselves out over own quite rather really same shan't she she'd she'll she's should shouldn't since so some sometimes still such than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those though through to too under unless until up usually very was wasn't we we'd we'll we're we've were weren't what what's when when's where where's whether which while who who's whom why why's with won't would wouldn't yet you you'd you'll you're you've your yours yourself yourselves".split(" "));
+const SAMPLE = `[11:49] twitch UnicronHound: taters again? what is taters
+[11:50] twitch AngelBrace: taters are potatoes
+[11:50] youtube @KiraAuroraxo: hello taters
+[11:51] twitch AngelBrace: the potato argument continues
+[11:52] youtube @faemellont: more taters please
+[11:53] twitch Paul_p51mustang: I brought potatoes
+`;
+
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+const nSlider = document.getElementById("nSlider");
+const nVal = document.getElementById("nVal");
+const chainEl = document.getElementById("chain");
+const rawTextEl = document.getElementById("rawText");
+const paletteEl = document.getElementById("palette");
+const statEl = document.getElementById("stat");
+const tip = document.getElementById("tip");
+const tipHead = document.getElementById("tipHead");
+const citeBox = document.getElementById("cite");
+const citeHead = document.getElementById("citeHead");
+const citeLines = document.getElementById("citeLines");
+const errEl = document.getElementById("err");
+const wordPick = document.getElementById("wordPick");
+
+let packed = [];
+let viewN = 1;
+let showCount = 1;
+let animId = 0;
+let packToken = 0;
+let room = "all";
+let messages = 0;
+let cam = {x: 0, y: 0, scale: 1};
+let dragging = false;
+let lastPtr = null;
+let highlightKeys = new Set();
+let searchKeys = new Set();
+let pinnedWord = null;
+
+function intersections(c1, r1, c2, r2) {
+  const dx = c2.x - c1.x, dy = c2.y - c1.y, d = Math.hypot(dx, dy);
+  if (d === 0 || d > r1 + r2 + 1e-8 || d < Math.abs(r1 - r2) - 1e-8) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h2 = r1 * r1 - a * a;
+  if (h2 < -1e-8) return [];
+  const h = Math.sqrt(Math.max(0, h2)), mx = c1.x + a * dx / d, my = c1.y + a * dy / d, px = -dy / d * h, py = dx / d * h;
+  return [{x: mx + px, y: my + py}, {x: mx - px, y: my - py}];
+}
+function overlapsAny(p, r, circles) {
+  for (const e of circles) if (Math.hypot(p.x - e.x, p.y - e.y) + EPS < e.r + r) return true;
+  return false;
+}
+function placeOne(circles, item) {
+  const copy = {
+    word: item.word, rawWord: item.rawWord, lowerWord: item.lowerWord,
+    freq: item.count, count: item.count, rank: item.rank, r: item.r, lines: item.lines
+  };
+  if (!circles.length) return {x: 0, y: 0, ...copy};
+  if (circles.length === 1) return {x: circles[0].r + item.r, y: 0, ...copy};
+  const r = item.r, last = circles[circles.length - 1], prev = circles[circles.length - 2];
+  const vx = last.x - prev.x, vy = last.y - prev.y, candidates = [];
+  const consider = (p, preferCCW) => {
+    if (overlapsAny(p, r, circles)) return;
+    const wx = p.x - last.x, wy = p.y - last.y, cross = vx * wy - vy * wx;
+    if (preferCCW && cross <= 0) return;
+    let dang = Math.atan2(wy, wx) - Math.atan2(vy, vx);
+    while (dang <= -Math.PI) dang += Math.PI * 2;
+    while (dang > Math.PI) dang -= Math.PI * 2;
+    candidates.push({dang, dist0: Math.hypot(p.x, p.y), p});
+  };
+  for (let pass = 0; pass < 2 && !candidates.length; pass++) {
+    for (let j = 0; j < circles.length - 1; j++) {
+      const c = circles[j];
+      for (const p of intersections({x: last.x, y: last.y}, last.r + r, {x: c.x, y: c.y}, c.r + r)) consider(p, pass === 0);
+    }
+  }
+  let placed = {x: last.x + last.r + r, y: last.y};
+  if (candidates.length) {
+    candidates.sort((a, b) => a.dang - b.dang || a.dist0 - b.dist0);
+    placed = candidates[0].p;
+  } else {
+    for (let step = 0; step < 36; step++) {
+      const angle = step * Math.PI / 18;
+      const point = {x: last.x + Math.cos(angle) * (last.r + r), y: last.y + Math.sin(angle) * (last.r + r)};
+      if (!overlapsAny(point, r, circles)) { placed = point; break; }
+    }
+  }
+  return {x: placed.x, y: placed.y, ...copy};
+}
+
+function plainFromJson(obj) {
+  const parts = Array.isArray(obj.Parts) ? obj.Parts : [];
+  let body = "";
+  if (parts.length) {
+    body = parts.map(part => part.Type === "emote" ? (part.Alt || part.Content || "") : (part.Content || "")).join("");
+  } else {
+    body = obj.Text || "";
+  }
+  const replyUser = (obj.ReplyUser || "").trim();
+  const replyText = (obj.ReplyText || "").trim();
+  if (replyUser || replyText) {
+    const name = replyUser.replace(/^@/, "");
+    const words = replyText.split(/\s+/).filter(Boolean);
+    const shown = words.length > 2 ? words[0] + " " + words[1] + "..." : words.join(" ");
+    const reply = !name && !shown ? "Replying to" : !name ? "Replying to: " + shown : !shown ? "Replying to @" + name : "Replying to @" + name + ": " + shown;
+    body = body ? reply + " " + body : reply;
+  }
+  return `[${obj.Time || ""}] ${obj.Platform || ""} ${obj.User || ""}: ${body}`;
+}
+function parseLine(raw) {
+  const line = raw.trim();
+  if (!line) return null;
+  if (line.startsWith("{")) {
+    try {
+      const obj = JSON.parse(line);
+      if (!obj || !obj.User) return null;
+      return {
+        platform: String(obj.Platform || "").toLowerCase(),
+        user: String(obj.User),
+        text: String(obj.Text || ""),
+        display: plainFromJson(obj)
+      };
+    } catch { return null; }
+  }
+  const match = line.match(/^\[([^\]]+)\]\s+(twitch|youtube)\s+(.+?):\s?(.*)$/i);
+  if (!match) return null;
+  return {platform: match[2].toLowerCase(), user: match[3].trim(), text: match[4], display: line};
+}
+function tokenize(message) {
+  return String(message || "").split(/\s+/).map(word => {
+    const mention = word.match(/^@([A-Za-z0-9_]{2,25})[^A-Za-z0-9_]*$/);
+    if (mention) return {key: "@" + mention[1].toLowerCase(), raw: "@" + mention[1]};
+    const raw = word.replace(/^[^A-Za-z0-9@]+|[^A-Za-z0-9']+$/g, "");
+    if (!raw || raw === "@" || /^[']+$/.test(raw)) return null;
+    return {key: raw.toLowerCase(), raw};
+  }).filter(Boolean);
+}
+async function loadCommonWords() {
+  return COMMON.size > 0;
+}
+function isCommon(key) {
+  if (key.startsWith("@")) return false;
+  const word = key.replace(/^'+|'+$/g, "");
+  return word.length < 4 || COMMON.has(word);
+}
+function countWords(logText, username, hideCommon, roomName) {
+  const want = username.trim().replace(/^@/, "").toLowerCase();
+  const counts = new Map();
+  let seen = 0;
+  for (const raw of logText.split(/\r?\n/)) {
+    const parsed = parseLine(raw);
+    if (!parsed) continue;
+    if (roomName !== "all" && parsed.platform !== roomName) continue;
+    if (want && parsed.user.replace(/^@/, "").toLowerCase() !== want) continue;
+    seen += 1;
+    const mentioned = new Set();
+    for (const tok of tokenize(parsed.text)) {
+      if (hideCommon && isCommon(tok.key)) continue;
+      let rec = counts.get(tok.key);
+      if (!rec) {
+        rec = {count: 0, variants: new Map(), lines: []};
+        counts.set(tok.key, rec);
+      }
+      rec.count += 1;
+      rec.variants.set(tok.raw, (rec.variants.get(tok.raw) || 0) + 1);
+      if (mentioned.add(tok.key)) rec.lines.push(parsed.display);
+    }
+  }
+  const ranked = [...counts.entries()].map(([key, item]) => {
+    let rawWord = key, best = -1;
+    for (const [variant, n] of item.variants) if (n > best) { best = n; rawWord = variant; }
+    return {word: key, rawWord, lowerWord: key, count: item.count, lines: item.lines};
+  }).sort((a, b) => a.count - b.count || a.word.localeCompare(b.word, "en", {sensitivity: "base"}));
+  ranked.forEach((item, i) => { item.r = i + 1; item.rank = i + 1; });
+  return {messages: seen, ranked};
+}
+
+function colorFor(t, palette) {
+  if (palette === "ink") { const v = Math.round(70 + t * 160); return `rgb(${v},${v + 8},${v + 18})`; }
+  if (palette === "heat") return `rgb(${Math.round(255 * Math.min(1, t * 1.4))},${Math.round(255 * Math.max(0, 1 - Math.abs(t - 0.45) * 2))},${Math.round(255 * Math.max(0, 1 - t * 1.3))})`;
+  return `hsl(${195 + t * 150} 75% ${58 - t * 12}%)`;
+}
+function boundsFor(list) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of list) {
+    minX = Math.min(minX, c.x - c.r); minY = Math.min(minY, c.y - c.r);
+    maxX = Math.max(maxX, c.x + c.r); maxY = Math.max(maxY, c.y + c.r);
+  }
+  return Number.isFinite(minX) ? {minX, minY, maxX, maxY} : {minX: -1, minY: -1, maxX: 1, maxY: 1};
+}
+function viewRect() {
+  const w = canvas.clientWidth || 800, h = canvas.clientHeight || 600, s = cam.scale || 1;
+  const pad = 12 / s;
+  return {
+    left: (0 - cam.x) / s - pad,
+    top: (0 - cam.y) / s - pad,
+    right: (w - cam.x) / s + pad,
+    bottom: (h - cam.y) / s + pad
+  };
+}
+function circleOnScreen(c, view) {
+  return c.x + c.r >= view.left && c.x - c.r <= view.right && c.y + c.r >= view.top && c.y - c.r <= view.bottom;
+}
+function fitView() {
+  const list = packed.slice(0, viewN), b = boundsFor(list), pad = 18;
+  const w = canvas.clientWidth || 800, h = Math.max(320, (canvas.parentElement.clientHeight || 600) - 52);
+  const bw = b.maxX - b.minX || 1, bh = b.maxY - b.minY || 1;
+  cam.scale = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
+  cam.x = (w - (b.minX + b.maxX) * cam.scale) / 2;
+  cam.y = (h - (b.minY + b.maxY) * cam.scale) / 2;
+}
+function resize() {
+  const parent = canvas.parentElement, w = parent.clientWidth, h = Math.max(380, parent.clientHeight - 52);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+function wrapWord(word, maxChars) {
+  if (word.length <= maxChars) return [word];
+  const lines = [];
+  for (let i = 0; i < word.length; i += maxChars) lines.push(word.slice(i, i + maxChars));
+  return lines;
+}
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#070b16";
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(cam.x, cam.y);
+  ctx.scale(cam.scale, cam.scale);
+  const list = packed.slice(0, showCount), n = Math.max(1, viewN), palette = paletteEl.value;
+  const view = viewRect();
+  if (chainEl.checked && list.length > 1) {
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      const vis = circleOnScreen(c, view);
+      const nextVis = i + 1 < list.length && circleOnScreen(list[i + 1], view);
+      if (!vis && !nextVis) { started = false; continue; }
+      if (!started) { ctx.moveTo(c.x, c.y); started = true; }
+      else ctx.lineTo(c.x, c.y);
+    }
+    ctx.lineWidth = 1.2 / cam.scale;
+    ctx.strokeStyle = "rgba(255,255,255,.18)";
+    ctx.stroke();
+  }
+  for (const c of list) {
+    if (!circleOnScreen(c, view)) continue;
+    const t = (c.rank - 1) / Math.max(1, n - 1);
+    const key = c.lowerWord || c.word;
+    const lit = highlightKeys.has(key) || searchKeys.has(key);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? "#3dbe7a" : colorFor(t, palette);
+    ctx.globalAlpha = .9;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(.6 / cam.scale, c.r * (lit ? .06 : .012));
+    ctx.strokeStyle = lit ? "#b7ffd4" : "rgba(8,12,24,.55)";
+    ctx.stroke();
+    if (c.r * cam.scale < 8) continue;
+    const shown = rawTextEl.checked ? (c.rawWord || c.word) : (c.lowerWord || c.word);
+    const wordLines = wrapWord(shown, 30);
+    const freq = Number(c.freq ?? c.count ?? 0);
+    const lines = [...wordLines, String(freq)];
+    const longest = Math.max(...lines.map(line => line.length), 1);
+    const size = Math.max(7 / cam.scale, Math.min(c.r * .55, (c.r * 1.55) / longest));
+    const countSize = Math.max(6 / cam.scale, size * .82);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const step = size * .95, block = step * (wordLines.length - 1) + countSize * .95;
+    let y = c.y - block / 2;
+    ctx.fillStyle = "#0b1020";
+    ctx.font = `700 ${size}px system-ui,sans-serif`;
+    wordLines.forEach(line => { ctx.fillText(line, c.x, y); y += step; });
+    ctx.font = `700 ${countSize}px system-ui,sans-serif`;
+    ctx.fillText(String(freq), c.x, y);
+  }
+  ctx.restore();
+}
+function setN(n, refit) {
+  viewN = n;
+  showCount = n;
+  nSlider.max = String(Math.max(1, packed.length));
+  nSlider.value = String(n);
+  nVal.textContent = String(n);
+  document.getElementById("nMax").textContent = String(packed.length);
+  if (refit) fitView();
+  draw();
+}
+function finishPack(circles, seen) {
+  packed = circles;
+  messages = seen;
+  statEl.textContent = seen ? `${seen} msgs · ${circles.length} words` : "No chat lines.";
+  setN(Math.max(1, circles.length), true);
+}
+function packAsync(ranked, seen, token) {
+  const circles = [];
+  let i = 0;
+  const step = () => {
+    if (token !== packToken) return;
+    const end = Math.min(ranked.length, i + 12);
+    for (; i < end; i++) circles.push(placeOne(circles, ranked[i]));
+    statEl.textContent = `Packing ${i} of ${ranked.length}…`;
+    if (i < ranked.length) requestAnimationFrame(step);
+    else finishPack(circles, seen);
+  };
+  requestAnimationFrame(step);
+}
+async function rebuildFromLog() {
+  cancelAnimationFrame(animId);
+  const log = document.getElementById("log").value;
+  errEl.textContent = "";
+  highlightKeys = new Set();
+  searchKeys = new Set();
+  pinnedWord = null;
+  citeBox.style.display = "none";
+  tip.style.display = "none";
+  if (!log.trim()) { errEl.textContent = "Paste a log, or choose a BluberryJam file."; packed = []; draw(); return; }
+  const hideCommon = document.getElementById("commonFilter").checked;
+  if (hideCommon && !(await loadCommonWords())) {
+    errEl.textContent = "CommonWords.json was not found next to this page.";
+    return;
+  }
+  const {messages: seen, ranked} = countWords(log, document.getElementById("username").value, hideCommon, room);
+  packToken += 1;
+  if (!ranked.length) { finishPack([], seen); if (seen) errEl.textContent = "No words in this view."; return; }
+  packAsync(ranked, seen, packToken);
+}
+
+document.getElementById("rooms").onclick = event => {
+  const button = event.target.closest("[data-room]");
+  if (!button) return;
+  room = button.dataset.room;
+  document.querySelectorAll("#rooms button").forEach(item => item.classList.toggle("on", item === button));
+};
+document.getElementById("build").onclick = rebuildFromLog;
+document.getElementById("commonFilter").onchange = () => {
+  if (document.getElementById("log").value.trim()) rebuildFromLog();
+};
+document.getElementById("sample").onclick = () => {
+  document.getElementById("username").value = "";
+  document.getElementById("log").value = SAMPLE;
+  rebuildFromLog();
+};
+function applyChosenLog(name, text) {
+  if (!text) return;
+  document.getElementById("log").value = text;
+  statEl.textContent = name || "log";
+}
+document.getElementById("pick").onclick = () => {
+  errEl.textContent = "";
+  document.getElementById("file").click();
+};
+document.getElementById("file").onchange = async event => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  applyChosenLog(file.name, await file.text());
+};
+nSlider.oninput = () => { cancelAnimationFrame(animId); setN(+nSlider.value, true); };
+chainEl.onchange = draw;
+rawTextEl.onchange = draw;
+paletteEl.onchange = draw;
+document.getElementById("resetView").onclick = () => { fitView(); draw(); };
+document.getElementById("animate").onclick = () => {
+  cancelAnimationFrame(animId);
+  if (!packed.length) return;
+  viewN = packed.length;
+  fitView();
+  let n = 1;
+  const tick = () => {
+    showCount = n;
+    nSlider.value = String(n);
+    nVal.textContent = String(n);
+    draw();
+    if (n >= packed.length) return;
+    n = Math.min(packed.length, n + Math.max(1, Math.ceil(packed.length / 120)));
+    animId = requestAnimationFrame(tick);
+  };
+  tick();
+};
+wordPick.oninput = () => {
+  const query = wordPick.value.trim().toLowerCase();
+  searchKeys = new Set();
+  if (query) {
+    for (const circle of packed) {
+      const key = circle.lowerWord || "";
+      const raw = (circle.rawWord || "").toLowerCase();
+      if (key.includes(query) || raw.includes(query)) searchKeys.add(key);
+    }
+  }
+  draw();
+};
+document.getElementById("copyWord").onclick = async () => {
+  const hit = packed.find(circle => (circle.lowerWord || circle.word) === pinnedWord);
+  const text = hit ? [hit.rawWord || hit.word, ...(hit.lines || [])].join("\n") : wordPick.value.trim();
+  if (!text) { errEl.textContent = "Select a bubble, or type a word."; return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    errEl.textContent = "";
+    statEl.textContent = "Copied.";
+  } catch {
+    errEl.textContent = "The browser blocked the copy.";
+  }
+};
+
+function hoverInfo(hit) {
+  return `${hit.rawWord || hit.word}  ·  ${hit.freq ?? hit.count}×  ·  size ${hit.rank}`;
+}
+function showHover(hit, x, y) {
+  tipHead.textContent = hoverInfo(hit);
+  tip.style.display = "block";
+  tip.style.left = x + "px";
+  tip.style.top = y + "px";
+}
+function clearSelect() {
+  pinnedWord = null;
+  highlightKeys = new Set();
+  citeBox.style.display = "none";
+  draw();
+}
+function selectWord(hit, x, y) {
+  pinnedWord = hit.lowerWord || hit.word;
+  highlightKeys = new Set([pinnedWord]);
+  citeHead.textContent = `Selected · ${hoverInfo(hit)}`;
+  citeLines.innerHTML = "";
+  (hit.lines || []).forEach(line => {
+    const row = document.createElement("div");
+    row.textContent = line;
+    citeLines.appendChild(row);
+  });
+  if (!(hit.lines || []).length) {
+    const row = document.createElement("div");
+    row.textContent = "No lines.";
+    citeLines.appendChild(row);
+  }
+  citeBox.style.display = "block";
+  citeBox.style.left = x + "px";
+  citeBox.style.top = y + "px";
+  draw();
+}
+function hitAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left - cam.x) / cam.scale;
+  const y = (event.clientY - rect.top - cam.y) / cam.scale;
+  const list = packed.slice(0, showCount);
+  const view = viewRect();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const circle = list[i];
+    if (!circleOnScreen(circle, view)) continue;
+    if (Math.hypot(x - circle.x, y - circle.y) <= circle.r) return circle;
+  }
+  return null;
+}
+canvas.addEventListener("pointerdown", event => {
+  const rect = canvas.getBoundingClientRect();
+  const hit = hitAt(event);
+  if (event.button === 0) {
+    const key = hit && (hit.lowerWord || hit.word);
+    if (hit && pinnedWord === key) clearSelect();
+    else if (hit) selectWord(hit, event.clientX - rect.left + 12, event.clientY - rect.top + 12);
+    else if (pinnedWord) clearSelect();
+    return;
+  }
+  dragging = true;
+  lastPtr = {x: event.clientX, y: event.clientY};
+  canvas.classList.add("dragging");
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointerup", () => { dragging = false; canvas.classList.remove("dragging"); });
+canvas.addEventListener("pointermove", event => {
+  const rect = canvas.getBoundingClientRect();
+  const hit = hitAt(event);
+  if (hit) showHover(hit, event.clientX - rect.left + 12, event.clientY - rect.top + 12);
+  else tip.style.display = "none";
+  if (!dragging || !lastPtr) return;
+  cam.x += event.clientX - lastPtr.x;
+  cam.y += event.clientY - lastPtr.y;
+  lastPtr = {x: event.clientX, y: event.clientY};
+  draw();
+});
+canvas.addEventListener("wheel", event => {
+  event.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const px = event.clientX - rect.left, py = event.clientY - rect.top;
+  const wx = (px - cam.x) / cam.scale, wy = (py - cam.y) / cam.scale;
+  cam.scale = Math.min(80, Math.max(0.0004, cam.scale * (event.deltaY < 0 ? 1.12 : 1 / 1.12)));
+  cam.x = px - wx * cam.scale;
+  cam.y = py - wy * cam.scale;
+  draw();
+}, {passive: false});
+window.addEventListener("resize", () => { resize(); fitView(); draw(); });
+resize();
+</script>
+</body>
+</html>

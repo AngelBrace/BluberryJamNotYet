@@ -1,0 +1,362 @@
+<UserControl x:Class="BluberryJam.IrcCompose"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="GearStep" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeMuted}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="Transparent" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ThemeBorder}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource ThemeWindow}" BorderBrush="{DynamicResource ThemeBorder}"
+            BorderThickness="0,1,0,0" Padding="10,8,10,10">
+        <StackPanel>
+            <Border x:Name="PickerPanel" Visibility="Collapsed" Height="300" CornerRadius="8" BorderThickness="1"
+                    Margin="0,0,0,8" Background="{DynamicResource ThemeBar}" BorderBrush="{DynamicResource ThemeBorder}">
+                <DockPanel Margin="8">
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="Close" Click="PickerClose_Click" Padding="10,4" Margin="8,0,0,0"/>
+                        <TextBox x:Name="Search" Height="26" VerticalContentAlignment="Center" Padding="6,0"
+                                 ToolTip="Find an emote, emoji, or ASCII name." TextChanged="Search_Changed"/>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,8">
+                        <Button x:Name="GroupRecent" Content="Recent" Tag="Recent" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                        <Button x:Name="GroupChannel" Content="Channel" Tag="Channel" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                        <Button x:Name="GroupEmoji" Content="Emoji" Tag="Emoji" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                        <Button x:Name="GroupAscii" Content="ASCII" Tag="ASCII" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                        <Button Content="Edit ASCII" Click="EditAscii_Click" Padding="10,4" Margin="0,0,8,0"
+                                ToolTip="Open Documents\BluberryJam\ascii_emotes.txt and add your own. A line is | name | the faces | under a ### Category ### heading."/>
+                        <ComboBox x:Name="Category" Width="140" Height="26" SelectionChanged="Category_Changed"/>
+                        <TextBlock Text="Drag an emote into Fave Emotes or Quick Emotes." Foreground="{DynamicResource ThemeMuted}"
+                                   FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </StackPanel>
+                    <ScrollViewer x:Name="PickerScroll" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="Tiles"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="FavePanel" Visibility="Collapsed" CornerRadius="8" BorderThickness="1" Padding="8" Margin="0,0,0,8"
+                    Background="{DynamicResource ThemeBar}" BorderBrush="{DynamicResource ThemeBorder}"
+                    AllowDrop="True" DragOver="Panel_DragOver" Drop="Fave_Drop">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Fave Emotes. Drag emotes here. Shift+right-click removes one."
+                               Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,0,0,6"/>
+                    <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                        <WrapPanel x:Name="FaveTiles" MinHeight="40"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="QuickPanel" Visibility="Collapsed" CornerRadius="8" BorderThickness="1" Padding="6" Margin="0,0,0,8"
+                    Background="{DynamicResource ThemeBar}" BorderBrush="{DynamicResource ThemeBorder}"
+                    AllowDrop="True" DragOver="Panel_DragOver" Drop="Quick_Drop">
+                <Grid>
+                    <TextBlock x:Name="QuickHint" Text="Quick Emotes. Drag emotes here. They stay in one row."
+                               Foreground="{DynamicResource ThemeMuted}" FontSize="12" VerticalAlignment="Center"
+                               Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <ScrollViewer x:Name="QuickScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                  PreviewMouseWheel="QuickScroll_Wheel">
+                        <StackPanel x:Name="QuickTiles" Orientation="Horizontal" MinHeight="44"/>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Border x:Name="ReplyBar" Visibility="Collapsed" CornerRadius="6" Padding="8,4" Margin="0,0,0,8"
+                    Background="{DynamicResource ThemeBar}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Clear" Padding="8,2" Click="ReplyClear_Click"
+                            ToolTip="Send a normal message instead of a reply."/>
+                    <TextBlock x:Name="ReplyLabel" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Foreground="{DynamicResource ThemeText}" FontSize="12"/>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="Compose" CornerRadius="6" BorderThickness="2"
+                    BorderBrush="{DynamicResource ThemeBorder}" Background="{DynamicResource ThemeBar}" Padding="6">
+                <DockPanel>
+                    <Border x:Name="HashMark" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="5" Background="#9146FF"
+                            VerticalAlignment="Top" Margin="0,2,8,0" ToolTip="IRC" Cursor="Arrow"
+                            MouseLeftButtonUp="Hash_Click">
+                        <TextBlock x:Name="HashText" Text="#" Foreground="White" FontWeight="Bold" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Border>
+                    <Button x:Name="CatalogBtn" DockPanel.Dock="Right" Visibility="Collapsed" Content="☺" Height="30" MinWidth="30"
+                            Padding="6,0" Margin="2,0,0,0" VerticalAlignment="Top"
+                            Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                            FontSize="16" FontFamily="Segoe UI Symbol" Click="Catalog_Click"
+                            ToolTip="Emotes panel: emotes, emoji, ASCII, and Create button for custom buttons. It stays open while you edit."/>
+                    <StackPanel x:Name="ComposeTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,0,0,0">
+                        <Button x:Name="ButtonsBtn" Content="✦" Height="30" MinWidth="30" Padding="6,0" Margin="0,0,2,0"
+                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                FontSize="16" FontFamily="Segoe UI Symbol" Click="Buttons_Click"
+                                ToolTip="Custom buttons. The popup stays open so you can click them as many times as you want."/>
+                        <Button x:Name="FaveBtn" Content="★ Fave" Height="30" Padding="8,0" Margin="0,0,2,0"
+                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                FontSize="12" FontFamily="Segoe UI Symbol" Click="Fave_Click"
+                                ToolTip="Fave Emotes. Opens a panel you drag emotes into."/>
+                        <Button x:Name="QuickBtn" Content="⚡ Quick" Height="30" Padding="8,0" Margin="0,0,2,0"
+                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                FontSize="12" FontFamily="Segoe UI Symbol" Click="Quick_Click"
+                                ToolTip="Quick Emotes. Opens a single row of emotes you drag in."/>
+                        <Button x:Name="EmotesBtn" Content="☺ Emotes" Height="30" Padding="8,0"
+                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                FontSize="12" FontFamily="Segoe UI Symbol" Click="Emotes_Click"
+                                ToolTip="Emotes, emoji, and ASCII."/>
+                    </StackPanel>
+                    <Grid x:Name="ComposeLine">
+                        <TextBox x:Name="Box" MaxLength="500" TextWrapping="Wrap" AcceptsReturn="False" MaxHeight="84"
+                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                 CaretBrush="{DynamicResource ThemeText}" FontSize="14" VerticalContentAlignment="Center"
+                                 Padding="0,4" VerticalScrollBarVisibility="Auto"
+                                 ToolTip="After @, Tab completes a chatter name in the spelling chat showed. Tab again cycles the next match. Shift+Tab goes backward."
+                                 TextChanged="Box_TextChanged" PreviewKeyDown="Box_KeyDown"
+                                 GotKeyboardFocus="Box_Focus" LostKeyboardFocus="Box_Focus"/>
+                        <TextBlock x:Name="Hint" Text="Send a message" Foreground="{DynamicResource ThemeMuted}" FontSize="14"
+                                   IsHitTestVisible="False" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <DockPanel x:Name="SendRow" Margin="0,8,0,0">
+                <Button x:Name="EnterBtn" DockPanel.Dock="Right" Content="Enter" Click="Enter_Click"
+                        Background="#9146FF" Foreground="White" BorderThickness="0" FontWeight="Bold" Padding="16,6"
+                        ToolTip="Send the message to the channel."/>
+                <Button x:Name="MeBtn" DockPanel.Dock="Right" Content="/me" Click="Me_Click" Padding="10,6" Margin="0,0,8,0"
+                        ToolTip="Put /me at the start. Twitch shows that line as an action."/>
+                <Button x:Name="BitsBtn" DockPanel.Dock="Right" Content="Bits" Click="Bits_Click" Padding="10,6" Margin="0,0,8,0"
+                        ToolTip="Put Cheer and an amount at the start. Enter sends it. Twitch takes the bits from the connected account."/>
+                <Button x:Name="GearBtn" DockPanel.Dock="Right" Content="⚙" Width="32" Height="32" Padding="0" Margin="0,0,8,0"
+                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                        FontSize="18" FontFamily="Segoe UI Symbol" Click="Gear_Click" ToolTip="Chat settings"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="ChatterText" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,0,14,0"
+                               ToolTip="Names in the IRC list."/>
+                    <TextBlock x:Name="CountText" Text="0/500" Foreground="{DynamicResource ThemeMuted}" FontSize="12"
+                               ToolTip="Twitch allows 500 characters."/>
+                    <TextBlock x:Name="RoomText" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="14,0,0,0"
+                               ToolTip="Messages you can still send in this 30 second window."/>
+                </StackPanel>
+            </DockPanel>
+
+            <Popup x:Name="BitsPopup" PlacementTarget="{Binding ElementName=BitsBtn}" Placement="Top" StaysOpen="False" AllowsTransparency="True">
+                <Border Background="{DynamicResource ThemeWindow}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" Padding="10" CornerRadius="8" Margin="0,0,0,6">
+                    <StackPanel>
+                        <TextBlock Text="Cheer amount" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="1" Tag="1" Click="BitsPick_Click" Padding="10,4" Margin="0,0,4,4"/>
+                            <Button Content="100" Tag="100" Click="BitsPick_Click" Padding="10,4" Margin="0,0,4,4"/>
+                            <Button Content="500" Tag="500" Click="BitsPick_Click" Padding="10,4" Margin="0,0,4,4"/>
+                            <Button Content="1000" Tag="1000" Click="BitsPick_Click" Padding="10,4" Margin="0,0,4,4"/>
+                            <Button Content="5000" Tag="5000" Click="BitsPick_Click" Padding="10,4" Margin="0,0,4,4"/>
+                        </WrapPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Use" Click="BitsCustom_Click" Padding="10,4" Margin="8,0,0,0"
+                                    ToolTip="Put this amount at the start of the line."/>
+                            <TextBox x:Name="BitsCustom" Height="26" VerticalContentAlignment="Center" Padding="6,0" MaxLength="7"
+                                     ToolTip="A whole number of bits." PreviewKeyDown="BitsCustom_KeyDown"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <TextBlock x:Name="NoteText" Visibility="Collapsed" Foreground="#FFB74D" FontSize="12"
+                       TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+            <Popup x:Name="ButtonsPopup" PlacementTarget="{Binding ElementName=ButtonsBtn}" Placement="Top" StaysOpen="True"
+                   AllowsTransparency="True" PopupAnimation="Fade">
+                <Border MaxWidth="420" MinWidth="180" CornerRadius="8" BorderThickness="1" Padding="8" Margin="0,0,0,6"
+                        Background="{DynamicResource ThemeWindow}" BorderBrush="{DynamicResource ThemeBorder}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Close" Click="ButtonsClose_Click" Padding="8,2"
+                                    ToolTip="Close the custom buttons."/>
+                            <TextBlock Text="Custom buttons" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource ThemeMuted}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="ButtonsEmpty" Text="No custom buttons yet. Make them with the ☺ in No Room."
+                                   Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"/>
+                        <WrapPanel x:Name="ButtonWrap"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <Popup x:Name="GearPopup" PlacementTarget="{Binding ElementName=GearBtn}" Placement="Top" StaysOpen="False"
+                   AllowsTransparency="True" PopupAnimation="Fade">
+                <Border x:Name="GearCard" Width="320" CornerRadius="8" BorderThickness="1" Padding="14,12" Margin="0,0,0,8"
+                        Background="{DynamicResource ThemeWindow}" BorderBrush="{DynamicResource ThemeBorder}">
+                    <Border.Resources>
+                        <Style x:Key="Switch" TargetType="CheckBox">
+                            <Setter Property="Width" Value="40"/>
+                            <Setter Property="Height" Value="22"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border x:Name="Track" Width="40" Height="22" CornerRadius="11" Background="#3A3A3D">
+                                            <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Track" Property="Background" Value="#9146FF"/>
+                                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                                <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Border.Resources>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Content="✕" Width="28" Height="28" Padding="0" Click="GearClose_Click"
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                        FontSize="14" ToolTip="Close"/>
+                                <TextBlock Text="Chat Settings" Foreground="{DynamicResource ThemeText}" FontSize="16" FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Text="Chat Appearance" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Border Background="{DynamicResource ThemeBar}" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="SampleName" Text="Kappa" Foreground="#9146FF" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SampleText" Text=": Hi there!" Foreground="{DynamicResource ThemeText}" FontSize="14" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="You may customize your chat appearance below." Foreground="{DynamicResource ThemeMuted}"
+                                       FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="Biggest" Foreground="{DynamicResource ThemeMuted}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="Font Size" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock DockPanel.Dock="Left" Text="Aa" Foreground="{DynamicResource ThemeMuted}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Aa" Foreground="{DynamicResource ThemeMuted}" FontSize="18" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <Slider x:Name="FontSlider" Minimum="0" Maximum="11" Value="4" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        VerticalAlignment="Center" ValueChanged="FontSlider_Changed"
+                                        ToolTip="Text size for this chat. Setup's readability percent still applies on top."/>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="Tallest" Foreground="{DynamicResource ThemeMuted}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="Edit Box" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock DockPanel.Dock="Left" Text="Aa" Foreground="{DynamicResource ThemeMuted}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Aa" Foreground="{DynamicResource ThemeMuted}" FontSize="18" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <Slider x:Name="EditSlider" Minimum="0" Maximum="6" Value="1" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        VerticalAlignment="Center" ValueChanged="EditSlider_Changed"
+                                        ToolTip="Size of this input box. 14 matches the chat text. Larger makes the box taller for easier typing."/>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock x:Name="SpaceLabel" DockPanel.Dock="Right" Text="6" Foreground="{DynamicResource ThemeMuted}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="Line Spacing" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Left" Content="▼" Click="SpaceDown_Click" Margin="0,0,4,0"
+                                        Style="{StaticResource GearStep}" ToolTip="Less space between messages."/>
+                                <Button DockPanel.Dock="Right" Content="▲" Click="SpaceUp_Click" Margin="4,0,0,0"
+                                        Style="{StaticResource GearStep}" ToolTip="More space between messages."/>
+                                <Slider x:Name="SpaceSlider" Minimum="0" Maximum="12" Value="3" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        VerticalAlignment="Center" ValueChanged="SpaceSlider_Changed"
+                                        ToolTip="Space above and below each message in this chat. 6 is the normal gap."/>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,14">
+                                <ComboBox x:Name="NameStyle" DockPanel.Dock="Right" Width="140" Height="26" SelectionChanged="NameStyle_Changed"
+                                          ToolTip="Twitch badges shows the pictures. IRC marks shows ~ @ ! % + $ in front of the name.">
+                                    <ComboBoxItem Content="Twitch badges"/>
+                                    <ComboBoxItem Content="IRC marks"/>
+                                </ComboBox>
+                                <TextBlock Text="Name Style" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="ColorToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True"
+                                          Checked="Look_Changed" Unchecked="Look_Changed"
+                                          ToolTip="Lighten or darken name colours so they stay readable."/>
+                                <TextBlock Text="Readable Colors" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="TimeToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True"
+                                          Checked="Look_Changed" Unchecked="Look_Changed"
+                                          ToolTip="Show the clock on each new line."/>
+                                <TextBlock Text="Timestamp For New Messages" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <ComboBox x:Name="ReplyMode" DockPanel.Dock="Right" Width="120" Height="26" SelectionChanged="ReplyMode_Changed">
+                                    <ComboBoxItem Content="Expanded"/>
+                                    <ComboBoxItem Content="Name only"/>
+                                    <ComboBoxItem Content="Basic"/>
+                                </ComboBox>
+                                <TextBlock Text="Replies in Chat" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="NickToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True"
+                                          Checked="Setting_Changed" Unchecked="Setting_Changed"
+                                          ToolTip="Show the name column beside chat and the raw log."/>
+                                <TextBlock Text="Show nick list" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="NickBadgeToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                          Checked="Setting_Changed" Unchecked="Setting_Changed"
+                                          ToolTip="Show badge pictures in the nick list. Off keeps the ordinary marks."/>
+                                <TextBlock Text="Nick badges" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="GifToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True"
+                                          Checked="GifToggle_Changed" Unchecked="GifToggle_Changed"
+                                          ToolTip="Show the moving picture from Twitch's GIF Keyboard. Off leaves the GIF's name."/>
+                                <TextBlock Text="GIFs" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="MeToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True"
+                                          Checked="MeToggle_Changed" Unchecked="MeToggle_Changed"
+                                          ToolTip="Show the /me button beside Enter."/>
+                                <TextBlock Text="Show /me" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="JoinToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                          Checked="Setting_Changed" Unchecked="Setting_Changed"
+                                          ToolTip="Show a line when someone joins the room."/>
+                                <TextBlock Text="Show joins" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <CheckBox x:Name="PartToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                          Checked="Setting_Changed" Unchecked="Setting_Changed"
+                                          ToolTip="Show a line when someone leaves the room."/>
+                                <TextBlock Text="Show parts" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <Button Content="Clear chat" Padding="10,4" HorizontalContentAlignment="Left" Click="Clear_Click"
+                                    ToolTip="Clear this list. The IRC log file keeps everything."/>
+                            <TextBlock Text="Ignored" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,12,0,4"/>
+                            <StackPanel x:Name="IgnoredList"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+        </StackPanel>
+    </Border>
+</UserControl>

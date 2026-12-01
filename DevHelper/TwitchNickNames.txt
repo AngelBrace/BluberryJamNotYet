@@ -1,0 +1,19 @@
+Twitch handles foreign language characters strictly through Localized Display Names rather than your base username. Your underlying login handle must always remain pure ASCII (a–z, 0–9, _), while non-Latin characters appear alongside it in chat if you configure your settings properly. [1] (https://blog.twitch.tv/en/2016/08/22/localized-display-names-e00ee8d3250a/), [2] (https://help.twitch.tv/s/article/display-names-on-twitch), [3] (https://www.tiktok.com/discover/what-to-do-if-a-twitch-says-this-usernames-must-only-contain-alphanumeric-characters), [4] (https://stackoverflow.com/questions/35372320/youtube-and-twitch-channel-name-maximum-character-limit), [5] (https://www.reddit.com/r/Twitch/comments/1nuo9z3/your_display_name_in_foreign_language_cannot_be/)
+
+Summary of Allowed vs. Syntax Errors
+
+
+Field / Feature	What is Allowed	What Causes a Syntax / Validation Error
+Base Username (Login / URL)	Only ASCII letters (a–z), digits (0–9), and underscores (_).	Any foreign script, accented Latin letters (e.g., é, ñ, ü), spaces, hyphens, or symbols.
+Localized Display Name	Characters from Arabic, Chinese (Simplified/Traditional), Korean, or Japanese.	Mixing English/ASCII letters, numbers, or symbols with the localized characters.
+Other Foreign Scripts	None.	Cyrillic (e.g., Russian), Greek, Thai, Devanagari, or accented European characters in display names.
+Language Requirement	Setting your Twitch website language to the matching supported language before editing your display name.	Trying to save non-ASCII characters while your Twitch interface language is set to English (or another unsupported language).
+
+
+Important Rules for Localized Display Names
+
+• Appears alongside your handle. Your localized name does not replace your ASCII username; instead, Twitch displays it in front of your standard username in parentheses (e.g., LocalizedName (username)). [1] (https://help.twitch.tv/s/article/display-names-on-twitch), [2] (https://www.reddit.com/r/Twitch/comments/1nuo9z3/your_display_name_in_foreign_language_cannot_be/)
+• 60-day cooldown. Unlike standard capitalization changes—which you can make anytime—setting or changing a localized display name locks you in for 60 days. [1] (https://help.twitch.tv/s/article/display-names-on-twitch)
+• Uniqueness required. Just like base usernames, no two accounts can claim the exact same localized display name. [1] (https://help.twitch.tv/s/article/display-names-on-twitch)
+For step-by-step instructions on setting this up, check Twitch's Display Names Help Article.
+

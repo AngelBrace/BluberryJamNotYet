@@ -1,0 +1,19 @@
+# BluberryJam 1.0
+
+BluberryJam reads Twitch and YouTube live chat together. Windows is a window. Android is a phone or tablet app. You still type in your chat client.
+
+The behavior is written in [ReadMe.md](ReadMe.md). The interactive guide is [DevHelper/BluberryJam-guide.html](DevHelper/BluberryJam-guide.html). That guide matches this copy. The published page at https://angelbrace.github.io/BluberryJam/ is the same guide.
+
+## What is in this copy
+
+- 'Browser' opens the stream and keeps its own logins, history, bookmarks, and extensions. Bookmarks starts with Google, Twitch, YouTube, Discord, Slither, Moonlander, Pac-Man, Torus, and BluberryJam.
+- The live message strip is All. Twitch or YouTube alone is the chat tab. YouTube chat asks for new lines on YouTube’s own timer. The video stays on Twitch. The YouTube page opens for the web view and for sending. 'Twitch Chat' and 'YouTube Chat' are the live rooms. 'Twitch IRC Chat' reads the same channel over IRC, with Twitch badges or IRC marks. IRCMonitor is the raw log inside 'Twitch IRC Chat' and opens on the newest line. IRC writes only the lines it receives.
+- Scroll up and the list stays put while new lines arrive. Scroll to the end, or press Latest, and it follows again. Every panel wraps to its own width.
+- 'Highlights' has Highlights, Channel, Me, System, StreamElements, Notes, and Gifts/Subs. Subs and gifts show there as the System line, one for each person.
+- 'ForgetMeNot' columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. Parted names highlight their chat bubbles and paint their Twitch IRC rows. Arrivals outline both and stay green until you say hello, including after a restart and a new day's log. The latest line from the last chatter who spoke is outlined in blue, and a bot line is skipped. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. The columns start empty. The log file starts at midnight.
+- 'Setup' stores the rooms, readability, message rows, and one reply for each Twitch notice. Test plays that row's chord.
+
+## Run
+
+- Windows: BluberryJam.exe in the BluberryJam folder.
+- Android: install the new app over the one already on the phone. The steps are in [DevHelper/Install-BluberryJam-Android.md](DevHelper/Install-BluberryJam-Android.md).

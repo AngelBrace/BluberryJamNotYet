@@ -1,0 +1,45 @@
+# Install BluberryJam on Windows
+
+BluberryJam 1.0 for Windows is the setup file `BluberryJam-1.0.0-Setup.exe`. One run copies BluberryJam into Program Files, adds a Start menu shortcut, and offers to launch the app. Your logs, emotes, and settings stay in `Documents\BluberryJam` and are not removed when you install over an older copy or uninstall the program files only.
+
+## Build the installer
+
+1. Install [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) if you build from source.
+2. Install [Inno Setup](https://jrsoftware.org/isinfo.php) 6 or 7 (free).
+3. In PowerShell:
+
+```powershell
+& "D:\BluberryJam\BluberryJam\DevHelper\Build-BluberryJam-Installer.ps1"
+```
+
+4. When it finishes, open:
+
+`D:\BluberryJam\BluberryJam\bin\publish\BluberryJam-1.0.0-Setup.exe`
+
+Give that file to anyone who needs BluberryJam. They double-click it, accept the prompts once, and BluberryJam is installed.
+
+## Install on a PC
+
+1. Close BluberryJam if it is running.
+2. Double-click `BluberryJam-1.0.0-Setup.exe`.
+3. Follow the wizard (Next → Install). Administrator approval is normal for Program Files.
+4. Optional: check **Create a desktop shortcut**.
+5. Leave **Launch BluberryJam** checked at the end, or start it from the Start menu.
+
+## WebView2
+
+Twitch Chat and YouTube Chat need the **Microsoft Edge WebView2 Runtime**. Most Windows 10 and 11 PCs already have it. If chat pages stay blank after install, download and run the Evergreen bootstrapper from Microsoft:
+
+https://go.microsoft.com/fwlink/p/?LinkId=2124703
+
+## Uninstall
+
+Windows **Settings → Apps → Installed apps → BluberryJam → Uninstall**. That removes the program under Program Files only. `Documents\BluberryJam` is left on disk.
+
+## Developer publish only (no installer)
+
+```powershell
+dotnet publish "D:\BluberryJam\BluberryJam\BluberryJam.csproj" -c Release -r win-x64 --self-contained true -o "D:\BluberryJam\BluberryJam\bin\publish\win-x64"
+```
+
+Run `bin\publish\win-x64\BluberryJam.exe` directly from that folder.

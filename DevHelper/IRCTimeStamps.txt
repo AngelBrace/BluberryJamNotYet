@@ -1,0 +1,34 @@
+The standard format for IRC log filenames and directory structures—popularized by mIRC and widely adopted by other clients like HexChat, AdiIRC, and ZNC—uses a hierarchical Network \ Channel_or_User \ Year-Month-Day layout, or variations of ISO 8601 date formats.
+Here is the breakdown of the standard mIRC-style formats for organizing logs by year, month, and day:
+
+📂 Directory & File Name Structure
+
+Most clients organize logs using one of the following two standard patterns to avoid clustering thousands of files in a single folder:
+• Standard Flat Format: Logs\[Network]\[Target].[Year][Month][Day].log
+	• Example: Logs\QuakeNet\#help.20261110.log
+• Hierarchical (mIRC Default) Format: Logs\[Network]\[Target]\[Year]\[Month].[Day].log
+	• Example: Logs\Libera\#python\2026\11.10.log
+
+🗓️ Standard Date and Time Variables
+
+When defining log lines or log filenames, the standard variables rely on traditional time formatting placeholders:
+• YYYY or $yyyy: 4-digit year (e.g., 2026)
+• MM or $mm: 2-digit month, zero-padded (e.g., 11 for November, 05 for May)
+• DD or $dd: 2-digit day of the month, zero-padded (e.g., 10)
+• m or $m: Short-text month name (e.g., Nov)
+
+🕒 Inside the Log: Standard Line Timestamps
+
+For the actual chat text inside the file, the standard format mirrors the ISO 8601 extended time format or a stripped-down version of it.
+• Standard Time-Only (Most Common): [HH:nn:ss] or [HH:MM:SS]
+	• Example: [02:09:15] <@Nickname> hello world
+• Full Date-Time (Often used for session starts/ends): [YYYY-MM-DD HH:mm:ss]
+	• Example: --- Session Start: Tue Nov 10 02:09:15 2026
+
+🔄 Client Comparison
+
+If you are configuring a custom logger or script, here is how the two most prominent clients expect the format to be structured:
+
+Feature / Client	mIRC Standard Syntax	HexChat / Textual (POSIX) Syntax
+Filename Format	$network\$target\$logdate.log	%Y-%m-%d/%C.log
+Date Variable	$yyyy-$mm-$dd (Uses nn for minutes)	%Y-%m-%d %H:%M:%S

@@ -1,0 +1,28 @@
+<UserControl x:Class="BluberryJam.EmotePickerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Height="300" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource ThemeBar}" BorderBrush="{DynamicResource ThemeBorder}">
+        <DockPanel Margin="8">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Content="Close" Click="Close_Click" Padding="10,4" Margin="8,0,0,0"/>
+                <TextBox x:Name="Search" Height="26" VerticalContentAlignment="Center" Padding="6,0"
+                         ToolTip="Find an emote, emoji, or ASCII name." TextChanged="Search_Changed"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,8">
+                <Button x:Name="GroupRecent" Content="Recent" Tag="Recent" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                <Button x:Name="GroupChannel" Content="Channel" Tag="Channel" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                <Button x:Name="GroupEmoji" Content="Emoji" Tag="Emoji" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                <Button x:Name="GroupAscii" Content="ASCII" Tag="ASCII" Click="Group_Click" Padding="10,4" Margin="0,0,4,0"/>
+                <Button Content="Edit ASCII" Click="EditAscii_Click" Padding="10,4" Margin="0,0,8,0"
+                        ToolTip="Open Documents\BluberryJam\ascii_emotes.txt and add your own. A line is | name | the faces | under a ### Category ### heading."/>
+                <ComboBox x:Name="Category" Width="140" Height="26" SelectionChanged="Category_Changed"/>
+                <TextBlock Text="Click one to put it in the chat line." Foreground="{DynamicResource ThemeMuted}"
+                           FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            </StackPanel>
+            <ScrollViewer x:Name="TileScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Tiles"/>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

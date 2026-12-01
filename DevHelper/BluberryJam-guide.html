@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>BluberryJam 1.0</title>
+<style>
+:root{
+  --window:#0e0e10;--bar:#18181b;--text:#efeff1;--muted:#aaaaaa;--border:#2f2f35;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#07080c;color:#efeff1;font:14px/1.45 Segoe UI,system-ui,sans-serif}
+.wrap{height:100%;max-width:none;margin:0;padding:10px 14px 8px;display:flex;flex-direction:column;overflow:hidden}
+.mast{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex:none;margin-bottom:8px}
+h1{margin:0;font-size:1.25rem;font-weight:650}
+.download{margin:0}
+.download a{color:#d7c4ff}
+.app{
+  --msg:14px;--row-pad:8px;
+  flex:1;min-height:0;height:auto;display:flex;flex-direction:column;background:var(--window);color:var(--text);
+  border:1px solid var(--border);border-radius:14px;overflow:hidden;
+  box-shadow:0 24px 70px rgba(0,0,0,.45)
+}
+.chrome{background:var(--bar);padding:8px 10px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.brand{display:flex;align-items:center;gap:6px;font-weight:700;flex:none;white-space:nowrap;margin-left:auto}
+.brand .title{font-size:14px;margin-right:4px}
+.brand .label{font-weight:400;color:var(--muted);font-size:12px}
+.brand button,.brand input,.brand select{font-size:12px}
+.brand input{width:84px;background:#101014;color:var(--text);border-color:var(--border)}
+.brand select{background:#101014;color:var(--text);border-color:var(--border)}
+.tabs{display:flex;gap:3px;align-items:center;flex-wrap:nowrap;flex:1 1 100%;min-width:0;white-space:nowrap}
+.tabs.wrap{flex-wrap:wrap}
+.tabs > span{display:inline-flex;gap:3px}
+.lastchat{display:none;margin:0;padding:6px 12px;background:var(--window);border-bottom:1px solid var(--border);color:var(--muted)}
+.lastchat strong{color:var(--text)}
+.row .num{margin-left:auto;align-self:flex-end;color:var(--muted);font-size:max(9px, calc(var(--msg) - 2px));padding-left:10px}
+.forget-cols{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;overflow:auto;min-height:0}
+.forget-cols h4{margin:0 0 6px;font-size:13px}
+.chip{display:flex;gap:8px;align-items:center;width:100%;margin:0 0 4px;padding:6px 8px;border:0;border-radius:4px;text-align:left;font-weight:600}
+.chip img{width:16px;height:16px}
+.chip.green{background:#33CC33;color:#0b1020}
+.chip.blue{background:#3D7BFF;color:#fff}
+.chip.grey{background:#6E6E78;color:#fff}
+.chip.pink{background:#E040A0;color:#fff}
+#forgetLine{flex:1;min-width:160px;background:#101014;color:var(--text);border-color:var(--border)}
+button.armed{background:#33CC33;color:#0b1020;border-color:#33CC33}
+.diamond-pop{position:relative;display:inline-flex}
+#forgetButtons{display:none;position:absolute;top:100%;right:0;z-index:5;margin-top:4px;width:220px;flex-wrap:wrap;gap:4px;padding:8px;background:#12141b;border:1px solid #2a2e38;border-radius:8px}
+#forgetButtons.open{display:flex}
+.tabs > button,.tabs > span,.user-tab{flex:none}
+.tabs button img{width:18px;height:18px;vertical-align:middle}
+.tabs button img.gap{margin-right:6px}
+.tabs button img.mark{filter:brightness(0)}
+.tabs button.on img.mark{filter:none}
+button[data-tab="youtube"],button[data-tab="youtube-chat"],button[data-tab="youtube-browser"]{color:#FF2D2D}
+button.on[data-tab="youtube"],button.on[data-tab="youtube-chat"],button.on[data-tab="youtube-browser"]{color:#FF2D2D}
+.sep{color:var(--muted);font-size:16px;line-height:1;margin:0 8px 0 2px;align-self:center;user-select:none;pointer-events:none}
+.bubble-tab{position:relative}
+.bubble-menu{display:none;position:absolute;top:100%;left:0;z-index:8;margin-top:4px;min-width:148px;padding:4px;background:#121622;border:1px solid var(--border);border-radius:8px}
+.bubble-menu.open{display:flex;flex-direction:column;gap:4px}
+.bubble-menu button{display:block;width:100%;text-align:left;background:#18181b;color:var(--text);border-color:var(--border)}
+#bubblesTab{width:34px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#bubblesTab .ring{width:14px;height:14px;border:2px solid currentColor;border-radius:50%;display:block}
+.user-tab{display:inline-flex;gap:2px;align-items:center}
+button.tab-close{margin:0}
+button,input,select{
+  font:inherit;color:#111;background:#ececf1;border:1px solid #6e6e78;border-radius:8px;
+  padding:3px 8px;cursor:pointer
+}
+button{font-size:13px}
+button:hover{border-color:#c8c8d0}
+button:active{opacity:.82}
+button.on{background:#3a3a3d;color:#fff}
+button.tiny{padding:3px 6px;font-size:12px}
+input[type=search],input[type=range]{cursor:auto}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden}
+.tabs{touch-action:none}
+#swipeGhost{display:none;position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;background:var(--window)}
+#swipeGhost .page{display:flex;height:100%}
+.page{display:none;height:100%;flex-direction:column}
+.page.show{display:flex}
+.tool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bar);padding:8px;border-bottom:1px solid var(--border)}
+.tool input[type=search]{flex:1;min-width:160px;background:#101014;color:var(--text);border-color:var(--border)}
+.tool input[type=range]#chatTime{flex:1;min-width:140px}
+.grow{flex:1}
+.log{flex:1;overflow:auto;padding:4px 2px 12px}
+.row{
+  margin:6px;padding:var(--row-pad);border-radius:6px;border-left:3px solid transparent;
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center
+}
+.row.source{outline:2px solid #ffa500;outline-offset:-2px}
+.row.twitch{background:rgba(145,70,255,.13);border-left-color:#9370db}
+.row.youtube{background:#1a1a1a;border-left-color:#e53935}
+.app.light-rows .row.twitch,
+.app.light-rows .row.twitch .msg,
+.app.light-rows .row.twitch .name{color:#1a1a1a}
+.app.light-rows .row.twitch .time{color:#4a4a4a}
+.time{color:var(--muted);font-size:max(9px, calc(var(--msg) - 2px))}
+.icon{width:calc(var(--msg) * 18 / 14);height:calc(var(--msg) * 18 / 14);border-radius:3px;object-fit:cover;background:#444}
+.tag{font-size:11px;font-weight:700;letter-spacing:.03em;color:#bf94ff}
+.name{
+  background:transparent;color:inherit;border:2px solid #7a7a86;border-radius:6px;
+  padding:1px 6px;font-weight:700;font-size:var(--msg)
+}
+.msg{color:#efeff1;font-size:var(--msg)}
+.emoji{width:calc(var(--msg) * 22 / 14);height:calc(var(--msg) * 22 / 14);vertical-align:-6px;object-fit:contain}
+#messageFont{background:#101014;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 8px}
+.emoji.hit{outline:2px solid orange;border-radius:4px}
+.name .emoji{width:16px;height:16px;vertical-align:-3px}
+.app.light-rows .row.youtube .msg,
+.app.light-rows .row.youtube .name,
+.app.light-rows .row.youtube .time{color:#efeff1}
+mark{background:orange;color:#111;border-radius:2px}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;background:var(--window);z-index:4}
+.panel.show{display:flex}
+.panel h2{margin:0;font-size:15px}
+.note{padding:18px 20px;color:var(--muted)}
+.note strong{color:var(--text)}
+.page[data-page="setup"]{overflow:auto}
+.page[data-page="setup"]>*{flex:none}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:10px}
+.shots.wide{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.shots figure{margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#0e0e10}
+.shots a{display:block}
+.shots img{display:block;width:100%;height:auto}
+.shots figcaption{padding:6px 10px;font-size:12px;color:var(--muted);border-top:1px solid var(--border)}
+.browser{margin:0 16px 16px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#101014;flex:1}
+.browser header{background:#202028;color:var(--muted);padding:8px 12px;font-size:12px}
+.browser .body{padding:28px}
+.words{flex:1;position:relative;overflow:hidden;min-height:0;touch-action:none}
+#logChatPage,#logWordsPage{flex:1;min-height:0;flex-direction:column}
+.words.grabbing,.words.grabbing *{cursor:move}
+.cloud{position:absolute;inset:0}
+.slot{position:absolute}
+.cards{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:4px;display:flex;flex-direction:column;gap:4px;align-items:center;z-index:4}
+.cards.below{bottom:auto;top:100%;margin-bottom:0;margin-top:4px}
+.card{
+  display:flex;gap:4px;align-items:flex-start;max-width:240px;background:#121622;color:#efeff1;
+  border:1px solid #3a4454;border-radius:8px;padding:4px
+}
+.card.small{max-width:180px;font-size:12px}
+.card .line{background:transparent;color:#efeff1;border:0;text-align:left;padding:2px 4px;border-radius:6px}
+.card .x{background:transparent;color:#efeff1;border:0;padding:0 4px}
+.bubble{
+  border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-weight:750;line-height:1.05;padding:4px;border:2px solid rgba(8,12,24,.55);color:#0b1020;
+  box-sizing:border-box
+}
+.bubble.on{box-shadow:0 0 0 3px #7aa2ff}
+.bubble.lit{box-shadow:0 0 0 3px #f5c14a}
+.bubble small{display:block;font-weight:650;font-size:11px}
+.hl{border-radius:3px;padding:0 1px}
+.lines{height:200px;border-top:1px solid var(--border);display:flex;flex-direction:column;background:var(--window)}
+.lines h3{margin:0;padding:8px 10px 0;font-size:13px}
+.menu{
+  position:fixed;z-index:20;display:none;min-width:190px;padding:4px;
+  background:#121622;border:1px solid var(--border);border-radius:8px
+}
+.menu button{display:block;width:100%;text-align:left;background:transparent;color:#efeff1;border:0}
+.menu button:hover{background:#2a3144}
+.gift{display:block;margin:0 0 8px;border-radius:8px;padding:8px 12px;font-weight:650;border:0;background:#2a2a2e;color:#fff}
+.gift.wait{background:orange;color:#111}
+.gift.done{color:#9a9aa3;border-color:transparent}
+.row.system{background:#132428;border-left-color:#7FFFD4}
+button[data-hview="gifts"].wait{background:orange;color:#111}
+.scratch-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.room-bar{display:flex;gap:8px;align-items:center;padding:8px;background:var(--bar);border-top:1px solid var(--border)}
+.room-bar input{flex:1;background:#101014;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px}
+#roomPad{flex:1;min-height:0;resize:none;border:0;background:transparent;color:var(--text);padding:10px 12px;font:inherit;display:none}
+#roomHash{width:34px;height:32px;padding:0;background:#9146FF;color:#fff;border:0;font-weight:700}
+.row.plain{background:transparent;border-left-color:transparent}
+.paint{flex:1;min-height:0;display:flex}
+.paint-tools{width:220px;overflow:auto;background:#1e1e1e;padding:8px;color:#ccc;font-size:12px}
+.paint-tools button{margin:2px;color:#fff;background:#333;border:0}
+.paint-tools button.on{background:#4A90E2}
+.paint-tools label{display:block;margin:6px 2px 2px}
+.paint-stage{flex:1;position:relative;overflow:hidden;background:#2d2d30}
+#paintOut{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#paintWheel{width:130px;height:130px;border-radius:50%;display:block;margin:6px 0;cursor:crosshair}
+.status{padding:6px 12px;background:var(--bar);color:var(--muted);border-top:1px solid var(--border);font-size:12px}
+.caption{margin:6px 0 0;color:#b8b8c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.page[data-page="guide"] .lessons{margin:0;padding:8px}
+.lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:18px}
+.lessons article{background:#12141b;border:1px solid #2a2e38;border-radius:12px;padding:12px 14px}
+.lessons h2{margin:0 0 6px;font-size:15px}
+.lessons p{margin:0;color:#b8b8c0}
+.check{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;padding:16px}
+.swatch{min-width:92px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mast">
+    <h1>BluberryJam 1.0</h1>
+    <p class="download"><a href="https://drive.google.com/drive/folders/1RAyQC4moaIVvM6j1Hne3CxAnIxqcjN3X?usp=sharing">Download BluberryJam</a></p>
+  </div>
+  <div class="app" id="app">
+    <div class="chrome">
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="browser" title="Main Twitch Browser"><img class="mark" src="../Graphics/webIcon.png" alt="Twitch Browser"></button>
+        <button type="button" data-tab="youtube-browser" title="YouTube Browser"><img src="../youtubeIcon.png" alt="YouTube Browser"></button>
+        <span class="sep" aria-hidden="true">|</span>
+        <button type="button" data-tab="twitch-chat" title="Twitch Web Chat"><img class="gap" src="../twitchIcon.png" alt="">Chat</button>
+        <button type="button" data-tab="twitch-irc" title="Twitch IRC Chat"><img class="gap" src="../Graphics/ircIcon.png" alt="">Chat</button>
+        <button type="button" data-tab="youtube-chat" title="YouTube Web Chat"><img class="gap" src="../youtubeIcon.png" alt="">Chat</button>
+        <span class="sep" aria-hidden="true">|</span>
+        <button type="button" data-tab="all" title="All"><img src="../BluberryJam.png" alt="All"></button>
+        <button type="button" data-tab="twitch" title="Twitch"><img src="../twitchIcon.png" alt="Twitch"></button>
+        <button type="button" data-tab="youtube" title="YouTube"><img src="../youtubeIcon.png" alt="YouTube"></button>
+        <span id="logTab"></span>
+        <span class="sep" aria-hidden="true">|</span>
+        <button type="button" data-tab="highlights" title="Highlights"><img class="mark" src="../Graphics/highlightIcon.png" alt="Highlights"></button>
+        <span class="sep" aria-hidden="true">|</span>
+        <button type="button" data-tab="forget" title="ForgetMeNot"><img class="mark" src="../Graphics/forgetmenotIcon.png" alt="ForgetMeNot"></button>
+        <span class="sep" aria-hidden="true">|</span>
+        <span class="bubble-tab">
+          <button type="button" id="bubblesTab" title="Chat and Word bubbles" aria-label="Bubbles"><span class="ring"></span></button>
+          <span id="bubbleMenu" class="bubble-menu">
+            <button type="button" data-tab="chat-bubbles">Chat Bubbles</button>
+            <button type="button" data-tab="words">Word Bubbles</button>
+          </span>
+        </span>
+        <span id="userTabs"></span>
+        <span class="sep" aria-hidden="true">|</span>
+        <button type="button" data-tab="copied" title="ScratchPad"><img class="mark" src="../Graphics/scratchpadIcon.png" alt="ScratchPad"></button>
+      </div>
+      <div class="brand">
+        <span class="title">BluberryJam 1.0</span>
+        <span class="label">Last chat</span>
+        <input id="lastChat" type="text" placeholder="Nickname" aria-label="Last chat nickname"/>
+        <button id="clearRows" type="button">Clear</button>
+        <button id="desktop" type="button" title="Cover BluberryJam with the theme color and show every open panel. After a restart, this opens the panels that were out last time, at the same size and place. Click again to come back.">Desktop</button>
+        <button id="guide" type="button">Guide</button>
+        <button id="setup" type="button">Setup</button>
+      </div>
+    </div>
+    <p class="lastchat" id="lastChatResult"></p>
+    <div class="stage" id="stage">
+      <div id="swipeGhost"></div>
+      <section class="page" data-page="log">
+        <div class="tool">
+          <input id="search" type="search" placeholder="Find in this log" aria-label="Find in this log"/>
+          <button type="button" id="prev">Previous</button>
+          <button type="button" id="next">Next</button>
+        </div>
+        <div class="log" id="log"></div>
+        <div class="panel" id="userPanel">
+          <div class="tool">
+            <h2 id="userTitle">Chat</h2>
+            <input id="userSearch" type="search" placeholder="Find in these lines" aria-label="Find in these lines"/>
+            <button type="button" id="userPrev">Previous</button>
+            <button type="button" id="userNext">Next</button>
+            <button type="button" id="closeUser">Close</button>
+          </div>
+          <div class="log" id="userLog"></div>
+        </div>
+      </section>
+      <section class="page" data-page="live">
+        <div class="note" id="liveNote"></div>
+        <div class="browser">
+          <header id="liveUrl"></header>
+          <div class="body" id="liveBody"></div>
+        </div>
+      </section>
+      <section class="page" data-page="chat-bubbles">
+        <div class="tool">
+          <strong>Chat Bubbles</strong>
+          <span class="grow"></span>
+          <span id="chatBubbleStatus"></span>
+        </div>
+        <div class="tool">
+          <span>Start</span>
+          <input id="chatTime" type="range" min="0" max="0" value="0" aria-label="Chat time"/>
+          <span>Latest</span>
+        </div>
+        <div class="words" id="chatCloud"></div>
+        <div class="lines">
+          <h3 id="chatBubbleTitle">Click a message</h3>
+          <div class="log" id="chatBubbleLine"></div>
+        </div>
+      </section>
+      <section class="page" data-page="copied">
+        <div class="tool">
+          <button type="button" data-scratch="room" class="on">No Room</button>
+          <button type="button" data-scratch="paint">DuoPaint</button>
+          <button type="button" data-scratch="copied">Copied</button>
+        </div>
+        <div id="scratchRoom" class="scratch-pane">
+          <div class="log" id="roomLog"></div>
+          <textarea id="roomPad" placeholder="Write" spellcheck="true" aria-label="Plain editor"></textarea>
+          <div class="room-bar">
+            <button type="button" id="roomHash" title="Fake chat room. Click for plain text.">#</button>
+            <input id="roomBox" type="text" maxlength="500" placeholder="Send a message" aria-label="No Room"/>
+            <button type="button" id="roomEnter">Enter</button>
+          </div>
+        </div>
+        <div id="scratchPaint" class="scratch-pane" style="display:none">
+          <div class="paint">
+            <div class="paint-tools">
+              <div>
+                <button type="button" data-tool="brush" class="on">Brush</button>
+                <button type="button" data-tool="smudge">Smudge</button>
+                <button type="button" data-tool="eraser">Eraser</button>
+              </div>
+              <label>Brush size <input id="paintSize" type="range" min="1" max="100" value="18"></label>
+              <label>Opacity <input id="paintOpacity" type="range" min="5" max="100" value="35"></label>
+              <label>Edge hardness <input id="paintHard" type="range" min="5" max="99" value="30"></label>
+              <label>Color wheel <span id="paintSwatch" style="display:inline-block;width:16px;height:16px;background:#111;border:1px solid #fff;vertical-align:middle"></span></label>
+              <canvas id="paintWheel" width="130" height="130"></canvas>
+              <label>Brightness <input id="paintValue" type="range" min="0" max="100" value="95"></label>
+              <div id="paintColors"></div>
+              <div>
+                <label><input type="radio" name="paintLayer" value="2"> Layer 3</label>
+                <label><input type="radio" name="paintLayer" value="1"> Layer 2</label>
+                <label><input type="radio" name="paintLayer" value="0" checked> Layer 1</label>
+              </div>
+              <div id="paintZoom">Zoom: 100%</div>
+              <button type="button" id="paintReset">Reset view</button>
+              <button type="button" id="paintUndo">Undo</button>
+              <button type="button" id="paintClear">Clear layer</button>
+              <button type="button" id="paintSave" style="background:#27AE60">Save PNG</button>
+            </div>
+            <div class="paint-stage"><canvas id="paintOut"></canvas></div>
+          </div>
+        </div>
+        <div id="scratchCopied" class="scratch-pane" style="display:none">
+          <div class="tool">
+            <strong>Copied</strong>
+            <span class="grow"></span>
+            <button type="button" id="copyAll">Copy all</button>
+          </div>
+          <div class="log" id="copiedLog"></div>
+        </div>
+      </section>
+      <section class="page" data-page="highlights">
+        <div class="tool">
+          <div>
+            <div>
+              <button type="button" data-hview="highlights">Highlights</button>
+              <button type="button" data-hview="channel">Channel</button>
+              <button type="button" data-hview="me">Me</button>
+              <button type="button" data-hview="system">System</button>
+              <button type="button" data-hview="streamelements">StreamElements</button>
+              <button type="button" data-hview="gifts">Gifts/Subs</button>
+            </div>
+            <div id="highlightStatus" style="margin-top:6px">Lines that matched a highlight today.</div>
+          </div>
+        </div>
+        <div class="log" id="highlightLog"></div>
+      </section>
+      <section class="page" data-page="forget">
+        <div class="tool">
+          <button type="button" data-fplat="twitch">Twitch</button>
+          <button type="button" data-fplat="youtube">YouTube</button>
+          <span style="width:8px"></span>
+          <button type="button" data-fmode="hello">Hello</button>
+          <button type="button" data-fmode="goodbye">Goodbye</button>
+          <span class="grow"></span>
+          <span id="forgetStats"></span>
+          <span class="grow"></span>
+          <button type="button" id="forgetRestart" title="Close and reopen BluberryJam in this mock.">Restart</button>
+        </div>
+        <div class="tool">
+          <button type="button" id="forgetBuild">Build</button>
+          <button type="button" id="forgetCopy">Copy</button>
+          <button type="button" id="forgetUndo">Undo</button>
+          <select id="forgetPrefix" aria-label="Greeting"></select>
+          <input id="forgetLine" type="text" placeholder="Enter text" aria-label="ForgetMeNot line"/>
+          <span class="diamond-pop">
+            <button type="button" id="forgetDiamond" title="Custom buttons. The popup stays open.">✦</button>
+            <span id="forgetButtons">
+              <button type="button" id="forgetButtonsClose">Close</button>
+              <button type="button" data-forget-insert="blu9Hii">blu9Hii</button>
+              <button type="button" data-forget-insert="blu9Byee">blu9Byee</button>
+              <button type="button" data-forget-insert="Nice">Nice</button>
+            </span>
+          </span>
+          <button type="button" id="forgetClear">Clear</button>
+        </div>
+        <div class="forget-cols" id="forgetCols"></div>
+      </section>
+      <section class="page" data-page="words">
+        <div class="tool">
+          <button type="button" data-scope="all">All</button>
+          <button type="button" data-scope="twitch">Twitch</button>
+          <button type="button" data-scope="youtube">YouTube</button>
+          <span>How many</span>
+          <input id="limit" type="range" min="10" max="1000" value="40" aria-label="How many words"/>
+          <label class="check"><input id="common" type="checkbox" checked/> Common words</label>
+          <label class="check"><input id="messages" type="checkbox" checked/> Messages</label>
+          <span id="wordStatus"></span>
+        </div>
+        <div class="words" id="bubbles"></div>
+        <div class="lines">
+          <h3 id="wordTitle">Click a word</h3>
+          <div class="log" id="wordLines"></div>
+        </div>
+      </section>
+      <section class="page" data-page="log-viewer">
+        <div class="tool">
+          <div>
+            <strong id="logViewerTitle">LogViewer</strong>
+            <div>Saved log. This is not live chat.</div>
+          </div>
+        </div>
+        <div class="tool">
+          <button type="button" data-lplat="all">All</button>
+          <button type="button" data-lplat="twitch">Twitch</button>
+          <button type="button" data-lplat="youtube">YouTube</button>
+          <span style="width:8px"></span>
+          <button type="button" id="logLines">Lines</button>
+          <button type="button" id="logChat">Chat Bubbles</button>
+          <button type="button" id="logWords">Word Bubbles</button>
+        </div>
+        <div class="log" id="savedLog"></div>
+        <div id="logChatPage" style="display:none">
+          <div class="tool"><span id="logChatStatus"></span></div>
+          <div class="words" id="logChatCloud"></div>
+        </div>
+        <div id="logWordsPage" style="display:none">
+          <div class="tool"><span id="logWordStatus"></span></div>
+          <div class="words" id="logWordCloud"></div>
+        </div>
+      </section>
+      <section class="page" data-page="setup">
+        <div class="note"><strong>Setup</strong> remembers the Twitch channel, the YouTube video, and the window size. The color buttons change the window. Chat rows keep their own colors.</div>
+        <div class="note"><strong>Demo</strong> is at the top of Setup on Windows. Try the demo restarts BluberryJam with a fake Twitch and YouTube chat that plays on a loop, the same practice rooms as this page. Every tab works. A line you send joins the fake chat and goes nowhere else. Your rooms, logs, and settings are not touched. Leave demo restarts BluberryJam with them.
+          <div class="shots wide">
+            <figure><a href="../Graphics/Guide/messages.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/messages.png" alt="All tab in the demo"></a><figcaption>All</figcaption></figure>
+            <figure><a href="../Graphics/Guide/twitch-chat.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/twitch-chat.png" alt="Twitch Chat tab in the demo"></a><figcaption>Twitch Chat</figcaption></figure>
+            <figure><a href="../Graphics/Guide/youtube-chat.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/youtube-chat.png" alt="YouTube Chat tab in the demo"></a><figcaption>YouTube Chat</figcaption></figure>
+            <figure><a href="../Graphics/Guide/highlights.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/highlights.png" alt="Highlights tab in the demo"></a><figcaption>Highlights</figcaption></figure>
+            <figure><a href="../Graphics/Guide/forgetmenot.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/forgetmenot.png" alt="ForgetMeNot tab in the demo"></a><figcaption>ForgetMeNot</figcaption></figure>
+          </div>
+        </div>
+        <div class="note">
+          <strong>Setup in the Windows app</strong> is shown below, captured from the demo. Click a picture to open it full size. The practice controls further down work on this page.
+          <div class="shots">
+            <figure><a href="../Graphics/Guide/setup-demo.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-demo.png" alt="Demo"></a><figcaption>Demo</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-rooms.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-rooms.png" alt="Rooms"></a><figcaption>Rooms</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-twitch-channels.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-twitch-channels.png" alt="Twitch channels"></a><figcaption>Twitch channels</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-youtube-streaming-channel.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-youtube-streaming-channel.png" alt="YouTube streaming channel"></a><figcaption>YouTube streaming channel</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-highlights.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-highlights.png" alt="Highlights and ForgetMeNot"></a><figcaption>Highlights and ForgetMeNot</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-daily-logs.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-daily-logs.png" alt="Daily logs"></a><figcaption>Daily logs</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-past-twitch-chat.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-past-twitch-chat.png" alt="Past Twitch chat"></a><figcaption>Past Twitch chat</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-readability.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-readability.png" alt="Readability"></a><figcaption>Readability</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-message-buttons.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-message-buttons.png" alt="Message buttons"></a><figcaption>Message buttons</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-panel-spacing.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-panel-spacing.png" alt="Panel spacing"></a><figcaption>Panel spacing</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-tab-buttons.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-tab-buttons.png" alt="Tab buttons"></a><figcaption>Tab buttons</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-background.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-background.png" alt="Background"></a><figcaption>Background</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-graphics.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-graphics.png" alt="Graphics"></a><figcaption>Graphics</figcaption></figure>
+          </div>
+        </div>
+        <div class="note">
+          <strong>Highlights</strong> keep a color on every matching word. The note stays with that color. Click a default color note to hear it. Highlight channel paints the open Twitch name in green. This practice log starts with taters and does not chime.
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <input id="highlightWord" type="text" placeholder="Word" style="flex:1;min-width:140px;background:#101014;color:var(--text);border-color:var(--border)">
+            <button id="addHighlight" type="button">Add</button>
+          </div>
+          <div style="margin-top:8px"><strong>Default color notes</strong></div>
+          <div class="swatches" id="highlightColors"></div>
+          <div id="highlightList" style="margin:8px 0"></div>
+          <label class="check"><input id="highlightChannel" type="checkbox" checked> Highlight channel</label>
+          <label class="check" style="margin-top:8px"><input id="highlightSounds" type="checkbox" checked> Highlight sounds</label>
+          <div style="margin-top:8px">A System line plays a bright G chord. A StreamElements line plays an E major chime, E G# B together. Notice replies in the app are one row each for a sub, a resub, a gift, a raid, and the other Twitch notices. Reply and Sound can each be off. Sound plays a two-note or three-note chord, and Test plays that row's chord. @nick is the person who subbed, gifted, or raided. A blank reply is ignored.</div>
+        </div>
+        <div class="note">
+          <strong>Me</strong> is your own nickname. The 'Highlights' tab uses it for Me, and 'ForgetMeNot' skips it. In this mock, Me is a practice name that someone mentions.
+          <div style="margin-top:8px"><input id="meName" type="text" value="Greenleaf_Legolas007" aria-label="Me" style="min-width:220px;background:#101014;color:var(--text);border-color:var(--border)"></div>
+          <label class="check" style="margin-top:8px"><input id="forgetToggle" type="checkbox" checked> ForgetMeNot</label>
+          <div style="margin-top:4px">Adds the 'ForgetMeNot' tab. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. The green Copy button saves every @name in the line: chatters with Hello on, parted with Goodbye on. Fill chats, when on, also puts that line in the Twitch Chat box and the Twitch IRC Chat box. Enter sends it there. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Unknowns leave the greeting count. The session list lives in Documents\BluberryJam\ForgetMeNot\session.json. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. The columns start empty. A name who chats after that is a new arrival. The log file starts at midnight.</div>
+        </div>
+        <div class="note">
+          <strong>Daily logs</strong> start on. On Windows, new lines go to Documents\BluberryJam\Logs. On Android, the same file names stay in the app’s own BluberryJam folder, and Open folder hands the plain text to another app. Uncheck this to keep chat only in the session. Files already saved stay on disk.
+          <label class="check" style="margin-top:8px"><input id="saveLogs" type="checkbox" checked> Save daily logs</label>
+          <div id="savedDays" style="margin:8px 0"></div>
+          <button id="openLog" type="button">Open</button>
+          <button id="openFolder" type="button">Open folder</button>
+        </div>
+        <div class="note">
+          <strong>Past Twitch chat</strong> is Windows. Paste a VOD, highlight, or clip link. Leave the times blank for the whole chat, or set a start and an end. Fetch opens that chat in LogViewer and saves it beside the daily logs. It is not added to today's live chat. Cancel stops the walk.
+        </div>
+        <div class="note">
+          <strong>Chat Bubbles and Word Bubbles</strong> are Browser bookmarks, not tabs in the app. The Browser panel opens ChatBubbles.html and WordBubbles.html. Both pack the log into a spiral, same as this page. A fetched VOD is written beside the daily logs.
+        </div>
+        <div class="note">
+          <strong>Emotes</strong> on Windows are kept under Documents\BluberryJam\Emotes. A picture seen in chat is stored under its original name, and later views use that file. Opening the emote panel does not download again. At startup BluberryJam decodes the first frame of every saved picture and the Google emoji sheet, keeps those stills, and the Emotes panel reuses them. A GIF plays when the pointer is on that picture. Setup has Download emotes, which fetches the checked channel's Twitch, BTTV, FFZ, and 7TV pictures a few at a time and skips files already saved. Those are image downloads, not chat messages, so they do not count toward the send limit. The daily log still keeps the original address.
+        </div>
+        <div class="note">
+          <strong>Tab buttons</strong> are 'All', 'Twitch', 'YouTube', 'ScratchPad', and the other tabs on that row. They start at the current size. 'Setup' and the other buttons stay as they are.
+          <div style="margin-top:8px">
+            <button id="tabSmaller" type="button">Smaller</button>
+            <button id="tabNormal" type="button">Normal</button>
+            <button id="tabLarger" type="button">Larger</button>
+            <span id="tabSizeLabel" style="margin-left:8px;color:var(--muted)">Normal</span>
+          </div>
+        </div>
+        <div class="note">
+          <strong>Message buttons</strong> are the rows in the logs. The message text starts at 14, and the time stays a little smaller. Up makes a row taller. Down makes it shorter. The sample matches every message, and the choice is remembered.
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span>Text</span>
+            <select id="messageFont" aria-label="Message text size"></select>
+            <span>Height</span>
+            <button id="messageTaller" type="button" title="Taller">▲</button>
+            <button id="messageShorter" type="button" title="Shorter">▼</button>
+            <span id="messageHeightLabel" style="color:var(--muted)">8</span>
+          </div>
+          <div id="messageSample" style="margin-top:8px"></div>
+        </div>
+        <div class="note">
+          <strong>Graphics</strong> is the Windows app. It starts at Normal: landscape, right side up. Those buttons turn the monitor BluberryJam is on. Other windows on that monitor turn too. Portrait uses the swapped size. Android has no monitor flip. The phone or tablet turns itself, and 'Setup' can keep the screen on.
+          <div class="swatches" id="turns"></div>
+          <div class="swatches" id="sizes"></div>
+        </div>
+        <div class="swatches" id="swatches"></div>
+      </section>
+      <section class="page" data-page="guide">
+        <div class="log lessons">
+          <article>
+            <h2>This page</h2>
+            <p>BluberryJam reads Twitch and YouTube live chat together. Twitch chat arrives through EventSub. At startup the splash reads the Twitch page once, off-screen, and adds lines missing from today's log. YouTube chat asks for new lines on YouTube’s own timer. The video stays on Twitch. The YouTube page opens for the web view and for sending. IRC is optional. This is an interactive mock of the app. Click a top button, or swipe that row, to change screens. The page itself does not scroll. A | splits the row into Web, Chat, Messages, Highlights, ForgetMeNot, Bubbles, and ScratchPad. The Bubbles circle opens Chat Bubbles and Word Bubbles. Ctrl+Shift+F floats the open panel, Ctrl+Shift+X docks it, Ctrl+Shift+S opens Setup. ScratchPad's DuoPaint is the real drawing sheet from the app.</p>
+      
+      <h2>How chat arrives</h2>
+      <p>Twitch chat comes from Twitch's official EventSub feed. While the splash is up, BluberryJam reads the Twitch page once, off-screen, and adds any lines that are not already in today's log. Those lines show in BluberryJam WebChat, and in Twitch IRC Chat when that switch is on. After that read, new Twitch lines come from EventSub. In Setup, paste the same client id you use for IRC, then click EventSub. Twitch shows a code. Enter it at twitch.tv/activate. After that, BluberryJam listens for the checked channel and shows badge pictures. YouTube chat still comes from the page. Twitch IRC is optional. You do not have to turn it on.</p>
+    </article>
+    <article>
+      <h2>Tabs</h2>
+      <p>While BluberryJam opens today's log and the saved rooms, BluberryJam.png sits in the middle of the window. During that splash, BluberryJam reads the Twitch page once, off-screen, and fills lines missing from today's log. That splash goes away when startup is ready. The tab buttons sit in one row in front of the BluberryJam 1.0 title, split by |. Web is the Twitch browser and the YouTube browser. Chat is Twitch Chat, Twitch IRC Chat when that switch is on, and YouTube Chat. Messages is All, Twitch, and YouTube. Then Highlights, ForgetMeNot, Bubbles, and ScratchPad. Browser, Highlights, ScratchPad, and ForgetMeNot show their pictures on the tab. Twitch IRC Chat shows the purple IRC picture, then Chat. The Bubbles circle opens Chat Bubbles and Word Bubbles. When more tabs open, the row wraps onto a second line. 'Browser' is first on Windows and shows the stream. Its bookmarks include Chat Bubbles and Word Bubbles, which open ChatBubbles.html and WordBubbles.html beside BluberryJam.exe and pack one saved log when you choose a file. 'Twitch Chat' and 'YouTube Chat' are the live chat rooms. They show the chat only and stay open while you look at the log. 'All' mixes both rooms by the clock. On All, Twitch, and YouTube, a Twitch line starts with the Twitch picture and a YouTube line starts with the YouTube picture. Twitch Chat, YouTube Chat, and Twitch IRC Chat start with the time. 'Twitch' and 'YouTube' each keep one room. 'Highlights' keeps the lines you might have missed. 'ForgetMeNot' keeps track of who you greeted. 'ScratchPad' is the last tab. Inside it, 'No Room' drafts a message, 'DuoPaint' is the drawing sheet, 'Copied' keeps the lines you copied, and 'Notes' is last. On Android, 'Chat Bubbles' draws 100 messages at a time as circles, 'Word Bubbles' packs the top words from 40 up to 1000, and 'Setup' can show an 'Error Logs' tab just before 'Copied'. Swipe the top buttons left or right to pull the next screen over. A drag inside a screen does not change tabs. The row ends at the first and last tab. Chat Bubbles and Word Bubbles open from the Bubbles circle.</p>
+    </article>
+    <article>
+      <h2>The top bar</h2>
+      <p>The search box is commit-only. Type, then press Enter, or click the up or down triangle. An @name finds that nickname. Plain words find whole words only, so ace does not match Mace. A green check sits on the matching row until you search again or clear the box. Ctrl+Up and Ctrl+Down move between checks. Page Up and Page Down move the open list by about a page. The live list keeps the last 1000 messages. The live message strip is All. Twitch or YouTube alone is the chat tab. Twitch chat arrives through EventSub. YouTube chat asks for new lines on YouTube’s own timer. The video stays on Twitch. The YouTube page opens for the web view and for sending. The log starts a new file at midnight, and the row numbers count from the hour chosen on the ForgetMeNot panel. Clear counts the rows again. Every message row keeps its number at the far right end of the row.</p>
+    </article>
+    <article>
+      <h2>Highlights</h2>
+      <p>Pick one view at a time. Highlights lists lines with your highlight words, such as taters. Channel lists lines from or about the open Twitch channel. Me lists lines that mention or reply to your Me name from 'Setup', including a highlight word that starts that name. A line goes to one button, and Me comes before Channel. Opening a button shows the lines already waiting there. Here Me is Greenleaf_Legolas007, so Mithrandir’s timeout shows up. System lists redeems and the other System lines. Subs and gifts move to Gifts/Subs as the System message, one line for each person. One gift or many from the same person is one line, and a community gift keeps the line that says they are gifting. StreamElements lists those lines. A waiting name stays orange until you click it, and that button is marked Replied so it is not sent again. When a new line or gift arrives, the Highlights button stays orange until you click each one. Clicking Highlights opens the button that line came from. When more than one is waiting on that button, the button shows the count. Clicking a line removes it. Clear removes every item on the open button, including Gifts/Subs. Notes now live at the end of ScratchPad. Hold the mouse on a message time to see the full date. Drag the Highlights tab down to open it in its own window, and click X on that panel to dock it back.</p>
+    </article>
+    <article>
+      <h2>ForgetMeNot</h2>
+      <p>Each name in chat gets one button. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. Arrivals are here and waiting for a hello. A nick named by System or StreamElements is an arrival too. Build writes a hello for every arrival. The green Copy button saves every @name in the line: chatters with Hello on, parted with Goodbye on. Fill chats, when on, also puts that line in the Twitch Chat box and the Twitch IRC Chat box. Enter sends it there. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Parted names outline their chat lines and paint their Twitch IRC rows magenta. A chatter line is outlined in that nickname's color. An Arrival line keeps a green wash and italic text until you say hello. Nick tint, when on, also paints a light tint of the nickname color behind the row. Text shadow, when on, draws one dark copy of the nickname and the message, one pixel down and to the left, with the letter in front. The clock, emotes, and orange chips stay plain. White and Pink use dark gray. Twitch's web page is unchanged. A bot line is skipped. Unknowns are people who may be banned. Dropping a name there takes them off the greeting count, and a chatter or parted name drops that count by one. Your own hello or goodbye lines in chat save those names too. Right-click a button to add @name to the line. Clear, Desktop, and X sit on the upper row. The old Emotes button is gone; the smile button still opens emotes. The list is saved, so a restart brings the buttons back. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. The columns start empty. A name who chats after that is a new arrival. The log file starts at midnight, and the buttons last until that session ends.</p>
+    </article>
+    <article>
+      <h2>Windows of their own</h2>
+      <p>On Windows, drag a tab button down to open that screen in its own window. Ctrl+Shift+F does the same for the open tab. BluberryJam remembers its size and place. Floating windows snap to the screen edges and to each other, and windows that touch resize together. Click X on that panel, or press Ctrl+Shift+X, to close the window and dock it back in BluberryJam. Buttons stay one size when you make the panel narrower.</p>
+    </article>
+    <article>
+      <h2>A name</h2>
+      <p>On Windows, right-click Won_Won_99 on “IT TASTES LIKE SPACE AND PEPPERONI”. On Android, long-press that name. Chat lists only that nickname. Shared/Paired lists lines that share a useful word. The panel title starts with Shared/Paired, and the original line keeps an orange outline. Click a message row to select it, and that same orange outline stays on the selected row. Copy puts that line on the scratch pad. Highlight paints that nickname in green Mi everywhere, and clicking it again turns that off. Note leaves a note on the line, and ScratchPad lists every note under Notes. Current Messages opens that person's last 10 lines, already at the newest one. On Android, Word Bubbles opens a 'Won_Won_99 Words' tab. On a Twitch IRC row the same menu also has Reply, Ignore, Copy name, and Copy message. Right-click a name in the IRC nick list, or an @name in a message, and the menu opens with that @name at the top.</p>
+    </article>
+    <article>
+      <h2>Word Bubbles</h2>
+      <p>On Windows, the Word Bubbles bookmark opens WordBubbles.html beside BluberryJam.exe. Choose a saved log and it packs that file once. The common-word list is inside the page. The wheel zooms and the middle mouse drags. On Android, opening 'Word Bubbles' takes a picture of the chat so far. How many starts at 40 and goes up to 1000. Change All, Twitch, YouTube, How many, or Common words, and it takes another picture. Long-press taters to pin “what is taters?!”. Tap the note. A smaller note appears on tater, and on the slow-mode line, because that line contains tater. A message already on screen is not added again. × on a branch closes that branch. × on the first note, another long-press, or Back, closes the tree. Pinch to zoom and use two fingers to drag. Zoomed in, circles outside the window are skipped.</p>
+    </article>
+    <article>
+      <h2>One person</h2>
+      <p>On Android, the 'Smeagol_Raw_And_Wriggling Words' tab can be closed with ×. The main 'Word Bubbles' tab stays. Turn Common words off on a nickname tab to count every word that person used, including short ones such as “the”.</p>
+    </article>
+    <article>
+      <h2>Saved logs</h2>
+      <p>'Setup' starts with Save daily logs checked. Open the practice day. The date stays, and the log size in kilobytes sits beside it. A large file is a Twitch session. A tiny file is a day without one. The tab reads 'LogViewer' and the date, so it is obvious those rows are a saved file and not the live rooms. Opening the day, or fetching a past Twitch chat, shows a progress card while the file is read and the lines are drawn. On Windows, that page is Lines and Notes. All, Twitch, and YouTube pick which room those lines and notes show. × closes the tab. On Android, All, Twitch, and YouTube also pick the room for Chat Bubbles, and Lines, Chat Bubbles, and Word Bubbles pack that snapshot. × closes those views too. Today's Android 'Chat Bubbles' and 'Word Bubbles' stay on the live rooms. On Windows, Open folder shows Documents\BluberryJam\Logs. On Android, Open folder hands that day’s plain text to another app. A VOD, highlight, or clip link in 'Setup' also opens in LogViewer. Install a new Android copy over the app already on the phone. Logs, the scratch pad, and the saved rooms stay. Uninstalling the app removes that folder. If a chat tab stays blank, turn on 'Error Logs' in 'Setup'. The tab sits just before 'Copied'. Open it and take a screenshot.</p>
+    </article>
+    <article>
+      <h2>Message rows</h2>
+      <p>In 'Setup', Text sets the message size. It starts at 14, and the time stays a little smaller. Readability grows the whole window in steps of 25% from 100% to 200%. Up makes a row taller. Down makes it shorter. The sample changes as you choose, and every message row follows. The choice is remembered.</p>
+    </article>
+    <article>
+      <h2>Browser</h2>
+      <p>'Browser' is the first tab on Windows. It opens the default Twitch channel, and Home goes back there. Bookmarks starts with Google, Twitch, YouTube, Discord, Slither, Moonlander, Pac-Man, Torus, and BluberryJam. Bookmark this page adds the open page, and Remove takes one off the list. History lists recent pages and pages by day. Extensions takes an unpacked extension folder. Drag the tab down to open it in its own window.</p>
+    </article>
+    <article>
+      <h2>Twitch IRC</h2>
+      <p>'Twitch IRC Chat' is Windows. It shows the checked channel in the Twitch look, or with IRC marks when Name Style is IRC marks. A name color comes from IRC, and a name with no color uses the default palette. The list shows the last 600 lines of today's IRC file. Lines the splash read that are not already in that file join the list once. The bar has Chat and IRCMonitor. Chat is the readable list. IRCMonitor is the raw log inside this tab, and it opens scrolled to the newest line on the connection that is already open. The gear sets font size, edit box size, line spacing, name style, readable colours, timestamps, replies, show nick list, nick badges, and show /me. Show nick list puts one name column beside whichever view is open. Nick badges shows badge pictures, and off keeps the ordinary marks. Show /me hides that button. The ✦ popup stays open so a custom button can be clicked as many times as you want, and Close puts it away. A custom button GIF plays while that popup is open. Shift+right-click removes one. Hover an ASCII name and the face pops out at the text size of the chat you are in. Edit ASCII opens the text file so you can add your own. Twitch chat in BluberryJam comes from EventSub. IRC stays optional. If you turn it on, it still shows the checked channel, and a right-click on a nick opens the same menu as a message name. IRC writes only the lines it receives. A magenta name paints that row magenta. A green name outlines it in green.</p>
+    </article>
+        </div>
+      </section>
+    </div>
+    <div class="status" id="status">Practice logs loaded.</div>
+  </div>
+  <p class="caption" id="caption"></p>
+</div>
+<div class="menu" id="menu"></div>
+<script>
+const STOP = new Set("a about above after again against all almost already also although always am an and another any are aren't as at be because been before being below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each either else enough even ever every few for from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's however i i'd i'll i'm i've if in into is isn't it it's its itself just less let's little many me more most much mustn't my myself nearly neither never no nor not now of off often on once only or other others ought our ours ourselves out over own quite rather really same shan't she she'd she'll she's should shouldn't since so some sometimes still such than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those though through to too under unless until up usually very was wasn't we we'd we'll we're we've were weren't what what's when when's where where's whether which while who who's whom why why's with won't would wouldn't yet you you'd you'll you're you've your yours yourself yourselves".split(" "));
+const THEMES = {
+  Dark:["#0E0E10","#18181B","#EFEFF1","#AAAAAA","#2F2F35"],
+  Monochrome:["#1C1C1C","#2A2A2A","#E6E6E6","#A0A0A0","#4A4A4A"],
+  White:["#F7F7F8","#FFFFFF","#1A1A1A","#5C5C5C","#D0D0D4"],
+  Pink:["#F8E8EF","#F3D0E0","#3A2030","#7A5060","#E2B0C4"],
+  Twitch:["#1A1028","#2D1B4E","#EFEFF1","#C4B6DC","#5A3E8A"],
+  YouTube:["#140A0A","#3D1010","#F4F4F4","#D0A0A0","#8A3030"],
+  Aurora:["#0B1020","#151B2E","#E8EEFC","#9AA6C2","#2A3554"],
+  Heat:["#140C08","#2A1810","#F4F0EC","#C4A898","#5C3828"],
+  Ink:["#12161C","#1E242E","#E6EAF0","#9AA6B4","#3A4454"]
+};
+const raw = `
+T|22:17:35|DONATION||$50.00 from WeasleyTwins_TV
+T|22:17:36|TTS||oi ronniekins we intercepted the owl delivery. peruvian instant darkness powder glaze on the crust. enjoy the void mate. pineapple rules malfoy drools kappa
+T|22:17:38||Won_Won_99|wait
+T|22:17:39||Won_Won_99|what void
+T|22:17:41||Won_Won_99|why is the slice glowing purple WutFace
+T|22:17:42||Won_Won_99|the whole pizza is purple now twitchGlitch
+T|22:17:44||PureBlood_Prince|LUL
+T|22:17:45||PureBlood_Prince|your own brothers just killed your stream
+T|22:17:47||PureBlood_Prince|outplayed by bloodline LULW
+T|22:17:49||PureBlood_Prince|this is why gryffindor is broke
+T|22:17:51||gryff_hater_draco|pineapple is a crime
+T|22:17:52||slytherin_simp|malfoy sweep
+T|22:17:53||Won_Won_99|IT TASTES LIKE SPACE AND PEPPERONI
+T|22:17:55|MOD|Granger_Books|ron put the slice down
+T|22:17:56|MOD|Granger_Books|that crust is radioactive
+T|22:17:58|MOD|Granger_Books|the artifacting is getting worse NotLikeThis
+T|22:18:01||Potter_Official|died in apex
+T|22:18:02||Potter_Official|why is the table floating
+T|22:18:04||Potter_Official|PogChamp
+T|22:18:06||Won_Won_99|SWALLOWING IT FOR GRYFFINDOR
+T|22:18:07||Won_Won_99|MALFOY WILL NOT WIN THIS SwiftRage
+T|22:18:09||Won_Won_99|lunar dust spicy pepperoni i am ascended
+T|22:18:11||PureBlood_Prince|he is actually eating it
+T|22:18:12||PureBlood_Prince|clip this
+T|22:18:13||PureBlood_Prince|malfoy manor discord is gonna implode ResidentSleeper
+T|22:18:15|MOD|Granger_Books|@WeasleyTwins_TV reporting for unconsented magical experimentation
+T|22:18:17|MOD|Granger_Books|ron your ears are smoking
+T|22:18:18|MOD|Granger_Books|stop streaming and get to the hospital wing 😡
+T|22:18:20||WeasleyTwins_TV|worth the 50
+T|22:18:21||WeasleyTwins_TV|spam POGGERS for the void pizza king
+T|22:18:22||Gryffindor_Fanboy_Colin|POGGERS
+T|22:18:23||Gryffindor_Fanboy_Colin|POGGERS
+T|22:18:23||Badger_Ernie|POGGERS 🍕
+T|22:18:24||Loony_Lovegood_99|happy galaxy pizza POGGERS 🌌
+T|22:18:25||random_hufflepuff|POGGERS
+T|22:18:25||cormac_mclaggen|pineapple sucks
+T|22:18:26||cormac_mclaggen|also ron is mid
+T|22:18:27||Gryffindor_Fanboy_Colin|POGGERS
+T|22:18:28||slytherin_simp|LUL he really ate it
+T|22:18:29||Won_Won_99|ears are hot but pizza is hotter
+T|22:18:30||Won_Won_99|for gryffindor twitchLit
+T|22:18:33||PureBlood_Prince|charging back tier 3
+T|22:18:34||PureBlood_Prince|health hazard stream FailFish
+T|22:18:36||PureBlood_Prince|someone get this man a healer
+T|22:18:39|MOD|Granger_Books|chat stop spamming and tell him to stop eating the void
+T|22:18:41|MOD|Granger_Books|i cannot see the screen anymore
+T|22:18:43|OFFLINE||Connection Lost via Malfunctioning Pizza Crust
+Y|22:17:10|LIVE|The_Ring_Bearer_Official|LIVE
+Y|22:17:15|MOD|Mithrandir_Grey_Hat|slow mode on. next person to say yam or tater gets a 10 minute timeout. i mean it.
+Y|22:17:22||Smeagol_Raw_And_Wriggling|potatoes?! 👀
+Y|22:17:23||Smeagol_Raw_And_Wriggling|what is taters precious??
+Y|22:17:24||Smeagol_Raw_And_Wriggling|what is taters?! 💀
+Y|22:17:26||Smeagol_Raw_And_Wriggling|cruel hobbitses spoils the nice fish!
+Y|22:17:27||Smeagol_Raw_And_Wriggling|roasts it boashes it smashes it! 😡😡
+Y|22:17:29||Smeagol_Raw_And_Wriggling|we hates the nasty stinky yellow rootses!! 😭
+Y|22:17:32||Sam_Gardener_99|look who got into the chat
+Y|22:17:33||Sam_Gardener_99|you wouldn’t know a good stew if you drowned in the cauldron 😂😂
+Y|22:17:35||Sam_Gardener_99|potatoes are perfect boiled mashed or stewed
+Y|22:17:37||Sam_Gardener_99|and chips. chips are a gift 🔥🔥
+Y|22:17:39||Pip_Second_Breakfast|@Smeagol_Raw_And_Wriggling have you tried wedges though
+Y|22:17:40||Pip_Second_Breakfast|sour cream and chives
+Y|22:17:41||Pip_Second_Breakfast|life changing 😍
+Y|22:17:43||Pip_Second_Breakfast|second breakfast potatoes when 🙏
+Y|22:17:45||Smeagol_Raw_And_Wriggling|nooo no chiveses!! 😤
+Y|22:17:46||Smeagol_Raw_And_Wriggling|ruins the crunch!
+Y|22:17:48||Smeagol_Raw_And_Wriggling|give us raw fish juicy sweet fish! 🐟
+Y|22:17:49||Smeagol_Raw_And_Wriggling|smeagol bites the head off! gollum gollum! 😂
+Y|22:17:52||Captain_Gondor_Boromir|the creature speaks truth
+Y|22:17:53||Captain_Gondor_Boromir|raw fish is pure
+Y|22:17:55||Captain_Gondor_Boromir|boiling is dark sorcery 👎
+Y|22:17:56||Captain_Gondor_Boromir|we have fought the shadow for generations only to fall to a root 💀
+Y|22:17:59||Gimli_Axeman_Official|did a gondorian just side with the fish-biter
+Y|22:18:00||Gimli_Axeman_Official|over an honest underground root 😂
+Y|22:18:02||Gimli_Axeman_Official|that is two for you boromir
+Y|22:18:03||Gimli_Axeman_Official|potatoes are the only food that matters 🔥💯
+Y|22:18:06||Greenleaf_Legolas007|if the creature rejects the tater then the tater is base
+Y|22:18:07||Greenleaf_Legolas007|the elven yam remains superior in every way 🏹✨
+Y|22:18:09||Greenleaf_Legolas007|elegance over dirt
+Y|22:18:11|MOD|Mithrandir_Grey_Hat|@Greenleaf_Legolas007 timeout
+Y|22:18:12|MOD|Mithrandir_Grey_Hat|10 minutes for the y-word
+Y|22:18:13|MOD|Mithrandir_Grey_Hat|i warned you ⚠️
+Y|22:18:15||Smeagol_Raw_And_Wriggling|yes!! timeout the pretty elf-thing! 😂
+Y|22:18:16||Smeagol_Raw_And_Wriggling|he eats leaves!!
+Y|22:18:18||Smeagol_Raw_And_Wriggling|we wants the preciousss
+Y|22:18:19||Smeagol_Raw_And_Wriggling|we wants a prime sub give it to usss 🙏
+Y|22:18:22||Merry_Brandybuck|legolas got timed out for yam 😂
+Y|22:18:23||Merry_Brandybuck|🔥🔥🔥
+Y|22:18:24||random_elf|yams are not potatoes
+Y|22:18:25||random_elf|different family 👀
+Y|22:18:26||Gimli_Axeman_Official|they are both roots
+Y|22:18:27||Gimli_Axeman_Official|therefore potato
+Y|22:18:28||Gimli_Axeman_Official|argument over 💯
+Y|22:18:29||Pip_Second_Breakfast|yam timeout 😂😂
+Y|22:18:30||Sam_Gardener_99|both are good if you cook them right
+Y|22:18:31||Sam_Gardener_99|stop fighting and eat 🥔
+Y|22:18:32||hobbit_fan_42|🔥 for potatoes
+Y|22:18:33||hobbit_fan_42|🔥🔥
+Y|22:18:34||Gimli_Axeman_Official|yams are just fancy potatoes
+Y|22:18:35||Gimli_Axeman_Official|deal with it 😂
+Y|22:18:36|MOD|Mithrandir_Grey_Hat|chat if one more person says it i am locking the stream
+Y|22:18:39||Aragorn_Ranger90|frodo close the laptop
+Y|22:18:40||Aragorn_Ranger90|red light is flashing on the dashboard 🚨
+Y|22:18:42||Aragorn_Ranger90|screeching outside the tent
+Y|22:18:43||Aragorn_Ranger90|sounds like dial-up and a ringwraith 💀
+Y|22:18:46||Smeagol_Raw_And_Wriggling|bagginsses leaked the ip addresss!!
+Y|22:18:47||Smeagol_Raw_And_Wriggling|the nine riders are subscribing right now! 😂
+Y|22:18:49||Smeagol_Raw_And_Wriggling|we is live we is live!! 🔥🔥
+Y|22:18:52|OFFLINE||Connection Lost via Nazgûl DDoS Attack
+`.trim().split("\n").map((line,id)=>{
+  const [side,time,badge,user,text] = line.split("|");
+  return {id, time, platform:side==="T"?"twitch":"youtube", badge, user, text};
+});
+const messages = raw.sort((a,b)=>a.time.localeCompare(b.time)||a.platform.localeCompare(b.platform)||a.id-b.id);
+{
+  const counts = {twitch:0, youtube:0};
+  messages.forEach(m=>{ m.num = ++counts[m.platform]; });
+}
+const captions = {
+  all:"'All' mixes both practice logs by the clock. The 'YouTube' lines start at 22:17:10. The purple pizza lines join at 22:17:35. This is a mock up, so emote names and emoji are drawn as ordinary Google emoji pictures. When online, real Twitch channel emotes are shown. A donation, a spoken line, a mod tag, and “stream offline” are ordinary rows. The number at the right end of each row counts the lines in that room. In the app, scroll up and the list stays where you are while new lines arrive. Scroll to the end, or press Latest, and it follows again.",
+  twitch:"'Twitch' keeps the purple rows. This room is the void pizza. This is a mock up. When online, real Twitch channel emotes are shown.",
+  youtube:"'YouTube' keeps the dark rows with the red edge. This room is the potato argument.",
+  "twitch-chat":"'Twitch Chat' is the live Twitch room. It is the chat only, with no stream video and no stream audio. This is a mock up of that page. The real page stays open while you look at the other tabs. When online, real Twitch channel emotes are shown.",
+  "twitch-irc":"'Twitch IRC Chat' is the checked channel over IRC. It sits in the Chat group when that switch is on. This is a mock up of that tab. A name color comes from IRC. The list shows the last 600 lines of today's IRC file.",
+  "youtube-chat":"'YouTube Chat' is the live YouTube room. It is the chat only, with no stream video and no stream audio. This is a mock up of that page. The real page stays open while you look at the other tabs.",
+  "youtube-browser":"'YouTube Browser' sits beside the Twitch browser. It opens the streaming channel. The live video is a link on that page.",
+  "chat-bubbles":"This practice screen is the Android 'Chat Bubbles' tab. It draws 100 messages at a time. Latest, on the right, follows new lines. Start, on the left, shows the first 100 and stays still. This practice log uses a shorter window so the slider has somewhere to move. A short line is a small circle. A longer line grows so the time and the paragraph fit. Pinch to zoom and drag with two fingers. Zoomed in, circles outside the window are skipped. On Windows, Chat Bubbles is a Browser bookmark. It opens ChatBubbles.html beside BluberryJam.exe and packs one saved log when you choose a file.",
+  highlights:"'Highlights' shows one view at a time. Highlights lists lines with your highlight words, and taters starts in orange. Channel lists lines from or about the open Twitch channel. Me lists lines that mention or reply to your Me name from 'Setup', including a highlight word that starts that name. A line goes to one button, and Me comes before Channel. Opening a button shows the lines already waiting there. System lists redeems and the other System lines. Subs and gifts move to Gifts/Subs as the System message, one line for each person. One gift or many from the same person is one line, and a community gift keeps the line that says they are gifting. StreamElements lists those lines. A waiting name stays orange until you click it, and that button is marked Replied. A new line turns the Highlights button orange until you click each one, and the button it came from shows a count when more than one is waiting. Clicking a line removes it. Clear removes every item on the open button, including Gifts/Subs. If chat runs past while you are typing, this tab is the list you missed. Drag the tab down to open it in its own window, and click X on that panel to dock it back.",
+  browser:"'Browser' is the first tab on Windows. It opens the default Twitch channel with the stream, and Home goes back there. The YouTube browser sits beside it and opens the streaming channel. Bookmarks starts with Google, Twitch, YouTube, Discord, Slither, Moonlander, Pac-Man, Torus, and BluberryJam. Bookmark this page adds the open page, and Remove takes one off the list. It keeps its own logins, history, and extensions apart from the chat tabs. Swipe the top buttons to change screens. Drag the tab down to open it in its own window, and click X on that panel to dock it back.",
+  guide:"Guide keeps the notes for this page. The page itself does not scroll. Click a top button, or swipe that row, to change screens. A list inside a screen still scrolls.",
+  forget:"'ForgetMeNot' gives each name one button. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. A nick named by System or StreamElements is an arrival too. Click Build, then the green Copy button: those names become chatters and are saved for the session. Fill chats, when on, also puts that line in the Twitch Chat box and the Twitch IRC Chat box. Enter sends it there. Switch to Goodbye, Build again, and Copy turns them parted. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Parted names outline their chat lines and paint their Twitch IRC rows magenta. A chatter line is outlined in that nickname's color. An Arrival line keeps a green wash and italic text until you say hello. Nick tint, when on, also paints a light tint of the nickname color behind the row. Text shadow, when on, draws one dark copy of the nickname and the message, one pixel down and to the left, with the letter in front. The clock, emotes, and orange chips stay plain. White and Pink use dark gray. Twitch's web page is unchanged. A bot line is skipped. Unknowns leave the greeting count and stay when the other columns clear. Right-click or click a button to add @name to the line. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. Arrivals stay green until you say hello, including after a restart and a new day's log. The log file starts at midnight.",
+  copied:"'ScratchPad' is the last tab. 'No Room' drafts a message. The # mark is a fake chat room: type and press Enter to see a chat line. Click # and it reads abc, and the page is a plain editor like Notepad. Enter starts a new line, and you can paste as many times as you want. Nothing is posted or sent. 'DuoPaint' draws on this page: brush, smudge, eraser, a color wheel, three layers, zoom, and Save PNG. 'Copied' keeps lines you copied. Delete works only on Copied. Two lines are already here: Granger’s crust, and Mithrandir’s timeout.",
+  words:"This practice screen is the Android 'Word Bubbles' tab. It takes a picture when you open it. How many starts at 40 and goes up to 1000. Change All, Twitch, YouTube, How many, or Common words, and it takes another picture. Common words starts on, so ordinary words stay out. Tap a bubble for its lines. Long-press to pin the newest line. Pinch to zoom and drag with two fingers. Zoomed in, circles outside the window are skipped. On Windows, Word Bubbles is a Browser bookmark. It opens WordBubbles.html beside BluberryJam.exe, packs one saved log when you choose a file, and keeps the common-word list inside the page.",
+  setup:"'Setup' stores the rooms, the background, and the message rows on both apps. On Windows, Try the demo at the top restarts BluberryJam with a fake chat, and Leave demo brings your own rooms back untouched. On Windows, Twitch, YouTube, and Twitch IRC each have a switch. Turning one off hides its tabs and stops opening that chat. Twitch or YouTube stays on. Twitch IRC off leaves Twitch Chat on the web page. Me holds your own nickname for 'Highlights' and 'ForgetMeNot'. Message text starts at 14. Readability grows the whole window in steps of 25% from 100% to 200%. Up makes a row taller and Down makes it shorter. The sample matches every message, and the choice is remembered. Notice replies are one row each for a sub, a resub, a gift, a raid, and the other Twitch notices. Test plays that row's chord. Graphics and the monitor flip are Windows only. Android turns with the device and can keep the screen on. Daily logs start on. White and Pink are the backgrounds that darken the purple 'Twitch' rows. 'YouTube' rows stay dark.",
+  "log-viewer":"'LogViewer' plus the date is a saved file. On Windows it is Lines and Notes, and All, Twitch, and YouTube pick the room. On Android, All, Twitch, and YouTube also pick the room for Chat Bubbles, and Lines, Chat Bubbles, and Word Bubbles pack that file. × closes the page. 'All', 'Twitch', and 'YouTube' stay live. This practice day is 2026-11-07."
+};
+let tab = "all";
+let filter = "all";
+let scope = "all";
+let wordUser = "";
+let userTabs = ["Smeagol_Raw_And_Wriggling"];
+let theme = "Dark";
+let savedDay = "";
+let logMode = "lines";
+let sharedSource = -1;
+let selectedMessage = -1;
+let hview = "highlights";
+const gifts = [
+  {nick:"Won_Won_99", reply:"@Won_Won_99 W", replied:false, time:"22:17:50", text:"Won_Won_99 gifted a Tier 1 Sub to PureBlood_Prince! They've given 2,205 Gift Subs in the channel!"},
+  {nick:"Smeagol_Raw_And_Wriggling", reply:"@Smeagol_Raw_And_Wriggling W", replied:false, time:"22:18:12", text:"Smeagol_Raw_And_Wriggling is gifting 100 Tier 1 Subs to Won_Won_99's community. They've gifted a total of 8456 in the channel!"}
+];
+let logPlatform = "all";
+const msgNotes = {};
+const practiceDay = "2026-11-07";
+let notes = [];
+let nextNote = 1;
+let selectedWord = "";
+let listedNote = 0;
+const copied = [messages.find(m=>m.text.includes("radioactive")), messages.find(m=>m.text.includes("@Greenleaf_Legolas007 timeout"))];
+let query = "";
+let hit = -1;
+let userQuery = "";
+let userHit = -1;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function mark(s,q){
+  const safe = esc(s);
+  if (!q) return safe;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig");
+  return safe.replace(re, m=>`<mark>${m}</mark>`);
+}
+const HL = {
+  Orange:{fill:"#FF9800",ink:"#111"},
+  Yellow:{fill:"#FFEB3B",ink:"#111"},
+  Green:{fill:"#69F0AE",ink:"#111"},
+  Aquamarine:{fill:"#7FFFD4",ink:"#111"},
+  "Light pink":{fill:"#FFB6C1",ink:"#111"},
+  Purple:{fill:"#7E57C2",ink:"#fff"},
+  Red:{fill:"#E53935",ink:"#fff"}
+};
+let highlights = [{word:"taters", color:"Orange"}];
+let highlightPick = "Orange";
+let highlightChannel = true;
+let highlightSounds = true;
+const PITCH = {Do:523.25,Re:587.33,Mi:659.25,Fa:698.46,So:783.99,La:880,Ti:987.77};
+const COLOR_NOTE = {Orange:"Do",Yellow:"Re",Green:"Mi",Aquamarine:"Fa","Light pink":"So",Purple:"La",Red:"Ti"};
+let bellCtx;
+function playBell(name){
+  const freq = PITCH[name];
+  if (!freq) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!bellCtx) bellCtx = new Ctx();
+  if (bellCtx.state === "suspended") bellCtx.resume();
+  const now = bellCtx.currentTime;
+  const gain = bellCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.18, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+  gain.connect(bellCtx.destination);
+  [1, 2.4].forEach((partial, index)=>{
+    const osc = bellCtx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = freq * partial;
+    const mix = bellCtx.createGain();
+    mix.gain.value = index ? 0.28 : 1;
+    osc.connect(mix);
+    mix.connect(gain);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  });
+}
+const guideChannel = "Won_Won_99";
+function activeRules(){
+  const rules = highlights.filter(item=>item.word.trim()).map(item=>({word:item.word.trim(), color:HL[item.color]?item.color:"Orange"}));
+  if (highlightChannel && !rules.some(rule=>rule.word.toLowerCase()===guideChannel))
+    rules.push({word:guideChannel, color:"Green"});
+  return rules;
+}
+function wordChar(ch){ return /[0-9A-Za-z]/.test(ch||""); }
+function highlightHits(text, rules){
+  const used = new Array((text||"").length).fill(false);
+  const found = [];
+  [...rules].sort((a,b)=>b.word.length-a.word.length).forEach(rule=>{
+    const lower = (text||"").toLowerCase();
+    const needle = rule.word.toLowerCase();
+    let index = 0;
+    while (needle && index<=lower.length-needle.length){
+      const at = lower.indexOf(needle, index);
+      if (at<0) break;
+      const end = at+needle.length;
+      let free = (at===0 || !wordChar(text[at-1])) && (end===text.length || !wordChar(text[end]));
+      for (let i=at; free && i<end; i++) if (used[i]) free=false;
+      if (free){
+        for (let i=at;i<end;i++) used[i]=true;
+        found.push({start:at, end, color:rule.color});
+      }
+      index = at+1;
+    }
+  });
+  found.sort((a,b)=>a.start-b.start);
+  return found;
+}
+function wholeColor(text){
+  const hits = highlightHits(text, activeRules());
+  return hits.length===1 && hits[0].start===0 && hits[0].end===text.length ? hits[0].color : "";
+}
+function paintText(text, query){
+  const rules = activeRules();
+  const needle = (query||"").trim();
+  const listed = rules.some(rule=>rule.word.toLowerCase()===needle.toLowerCase());
+  const hits = highlightHits(text||"", rules);
+  if (!hits.length) return mark(text, listed?"":query);
+  let html = "";
+  let cursor = 0;
+  hits.forEach(hit=>{
+    if (hit.start>cursor) html += mark(text.slice(cursor, hit.start), listed?"":query);
+    const tone = HL[hit.color]||HL.Orange;
+    html += `<span class="hl" style="background:${tone.fill};color:${tone.ink}">${esc(text.slice(hit.start, hit.end))}</span>`;
+    cursor = hit.end;
+  });
+  if (cursor<text.length) html += mark(text.slice(cursor), listed?"":query);
+  return html;
+}
+function repaintHighlights(){
+  paintLog();
+  paintCopied();
+  paintSavedLines();
+  if (tab==="words") paintWords(false);
+  if (tab==="chat-bubbles") paintChatBubbles();
+  if (tab==="highlights") paintHighlightHistory();
+  paintMessageSample();
+  if ($("userPanel").classList.contains("show")){
+    const ids = [...$("userLog").querySelectorAll(".row")].map(item=>+item.dataset.id);
+    $("userLog").innerHTML = ids.map(id=>messages.find(m=>m.id===id)).filter(Boolean).map(m=>row(m)).join("");
+  }
+  paintHighlightList();
+}
+const EMOTES = {
+  wutface:"🤨", twitchglitch:"🌀", lul:"😂", lulw:"🤣", notlikethis:"😬",
+  pogchamp:"😮", swiftrage:"😡", residentsleeper:"😴", twitchlit:"🔥",
+  failfish:"🐟", kappa:"😏", poggers:"🤩"
+};
+function notoUrl(emoji){
+  const codes = [];
+  for (const ch of emoji){
+    const cp = ch.codePointAt(0);
+    if (cp === 0xFE0F) continue;
+    codes.push(cp.toString(16));
+  }
+  return `https://fonts.gstatic.com/s/e/notoemoji/latest/${codes.join("_")}/512.png`;
+}
+function emojiImg(emoji, title, hit){
+  return `<img class="emoji${hit?" hit":""}" alt="${esc(title||emoji)}" title="${esc(title||emoji)}" src="${notoUrl(emoji)}" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+}
+function rich(text, q){
+  const query = (q||"").trim();
+  const re = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*|[A-Za-z0-9']+|[^A-Za-z0-9'\p{Extended_Pictographic}]+/gu;
+  let html = "";
+  let match;
+  while ((match = re.exec(text||""))){
+    const part = match[0];
+    const key = part.toLowerCase();
+    if (EMOTES[key]) html += emojiImg(EMOTES[key], part, query && key.includes(query.toLowerCase()));
+    else if (/^\p{Extended_Pictographic}/u.test(part)) html += emojiImg(part, part, query && part.includes(query));
+    else html += paintText(part, query);
+  }
+  return html;
+}
+function icon(m){
+  const src = m.platform==="twitch" ? "../twitchIcon.png" : "../youtubeIcon.png";
+  return `<img class="icon" alt="" src="${src}"/>`;
+}
+function row(m, extra="", q=""){
+  const named = m.user && !["DONATION","TTS","OFFLINE","LIVE"].includes(m.badge);
+  const badgeLabel = {DONATION:"💰 DONATION", LIVE:"🔴 LIVE", OFFLINE:"🔴 OFFLINE", TTS:"TTS"};
+  const nameColor = named ? wholeColor(m.user) : "";
+  const nameTone = nameColor ? HL[nameColor] : null;
+  const who = named
+    ? `${m.badge==="MOD"?'<span class="tag">MOD</span>':""}<button class="name" type="button" data-id="${m.id}"${nameTone?` style="background:${nameTone.fill};color:${nameTone.ink}"`:""}>${paintText(m.user, q)}</button>`
+    : `<span class="name">${rich(badgeLabel[m.badge]||m.badge||m.user||"")}</span>`;
+  const body = m.badge==="LIVE" ? esc(m.user) : rich(m.text, q);
+  const source = m.id===sharedSource || m.id===selectedMessage ? " source" : "";
+  const note = msgNotes[m.id] ? `<span class="tag" title="Note">📝 ${esc(msgNotes[m.id])}</span>` : "";
+  return `<article class="row ${m.platform}${source}" data-id="${m.id}">${icon(m)}<span class="time">${m.time}</span>${who}<span class="msg">${body}</span>${note}${extra}<span class="num">${m.num}</span></article>`;
+}
+function logSource(){
+  if (filter==="twitch") return messages.filter(m=>m.platform==="twitch");
+  if (filter==="youtube") return messages.filter(m=>m.platform==="youtube");
+  return messages;
+}
+function wordPool(){
+  return messages.filter(m=>{
+    if (scope!=="all" && m.platform!==scope) return false;
+    if (wordUser && m.user.toLowerCase()!==wordUser.toLowerCase()) return false;
+    return true;
+  });
+}
+function tokens(text, hide){
+  const out = [];
+  const re = /[0-9A-Za-z'\u2019]+/g;
+  let match;
+  while ((match = re.exec(text||""))){
+    const rawWord = match[0].replace(/\u2019/g,"'").replace(/^'+|'+$/g,"");
+    const key = rawWord.toLowerCase();
+    if (!key) continue;
+    if (hide && (key.length<4 || STOP.has(key))) continue;
+    out.push({key, raw:rawWord});
+  }
+  return out;
+}
+function useful(text){
+  const found = [];
+  tokens(text, true).forEach(({key})=>{
+    if (!found.some(w=>w.toLowerCase()===key)) found.push(key);
+  });
+  return found;
+}
+function wordsMatch(a,b){
+  return a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
+}
+function setStatus(text){ $("status").textContent = text; }
+function paintLog(){
+  $("log").innerHTML = logSource().map(m=>row(m, "", query)).join("");
+  hit = -1;
+}
+function paintCopied(){
+  $("copiedLog").innerHTML = copied.map((m,i)=>row(m, `<button type="button" data-del="${i}">Delete</button>`)).join("")
+    || `<div class="note">Nothing copied yet.</div>`;
+}
+function mentionsName(m, name){
+  const me = (name||"").trim().replace(/^@/,"").toLowerCase();
+  if (!me || (m.user||"").toLowerCase()===me) return false;
+  const text = (m.text||"").toLowerCase();
+  let at = text.indexOf(me);
+  while (at>=0){
+    const end = at+me.length;
+    if ((at===0 || !/[0-9a-z_]/.test(text[at-1])) && (end===text.length || !/[0-9a-z_]/.test(text[end]))) return true;
+    at = text.indexOf(me, at+1);
+  }
+  return false;
+}
+function paintHighlightHistory(){
+  document.querySelectorAll("[data-hview]").forEach(b=>b.classList.toggle("on", b.dataset.hview===hview));
+  const giftButton = document.querySelector("[data-hview='gifts']");
+  const giftLines = gifts.filter(item=>!item.dismissed);
+  giftButton.classList.toggle("wait", giftLines.length>0 || gifts.some(item=>!item.replied));
+  giftButton.textContent = giftLines.length>1 ? `Gifts/Subs ${giftLines.length}` : "Gifts/Subs";
+  const me = $("meName").value.trim();
+  let lines, status, empty;
+  if (hview==="channel"){
+    const rules = [{word:guideChannel, color:"Green"}];
+    lines = messages.filter(m => highlightHits(m.user, rules).length || highlightHits(m.text, rules).length);
+    status = lines.length ? `${lines.length} lines from or about ${guideChannel}, oldest first.` : `No lines from or about ${guideChannel} yet.`;
+    empty = `In the app, the open Twitch channel’s own lines and every line that says its name show up here. Nobody in this practice log says ${guideChannel}.`;
+  } else if (hview==="me"){
+    lines = me ? messages.filter(m => mentionsName(m, me)) : [];
+    status = !me ? "Enter your name under Me in Setup." : lines.length ? `${lines.length} lines mention or reply to you, oldest first.` : "No lines mention you yet.";
+    empty = "Lines that mention or reply to your Me name show up here.";
+  } else if (hview==="notes"){
+    lines = messages.filter(m => msgNotes[m.id]);
+    status = lines.length ? `${lines.length} notes, oldest first.` : "No notes yet. Right-click a nickname and choose Note.";
+    empty = "Right-click a nickname and choose Note.";
+  } else if (hview==="system"){
+    lines = [];
+    status = "No System lines in this practice log.";
+    empty = "In the app, System lists redeems and the other System lines. Subs and gifts are on Gifts/Subs. This practice log has none.";
+  } else if (hview==="streamelements"){
+    lines = [];
+    status = "No StreamElements lines in this practice log.";
+    empty = "In the app, StreamElements lists those lines. This practice log has none.";
+  } else if (hview==="gifts"){
+    const waiting = gifts.filter(item=>!item.replied).length;
+    const shown = gifts.filter(item=>!item.dismissed);
+    $("highlightStatus").textContent = shown.length
+      ? `${shown.length} gifts and subs, one line for each person, oldest first.`
+      : waiting
+        ? `${waiting} replies left. They stay until you click each one.`
+        : gifts.length ? "Every gift and sub is marked Replied." : "No gifts or subs in this practice log.";
+    const buttons = gifts.map(item=>`<button type="button" class="gift${item.replied?" done":" wait"}" data-gift="${esc(item.nick)}">${esc(item.nick)}${item.replied?"  Replied":""}</button>`).join("");
+    const lines = shown.map(item=>`<article class="row system" data-gift-line="${esc(item.nick)}"><img class="icon" alt="" src="../twitchIcon.png"/><span class="time">${esc(item.time)}</span><span class="name">System</span><span class="msg">${esc(item.text)}</span></article>`).join("");
+    $("highlightLog").innerHTML = buttons + (lines || `<div class="note">No gifts or subs left in this practice log.</div>`);
+    return;
+  } else {
+    const rules = highlights.filter(item=>item.word.trim()).map(item=>({word:item.word.trim(), color:item.color}));
+    lines = messages.filter(m => highlightHits(m.user, rules).length || highlightHits(m.text, rules).length);
+    status = lines.length ? `${lines.length} highlight lines, oldest first.` : "No highlight lines yet.";
+    empty = "Lines that match a highlight word show up here, with the name and the time.";
+  }
+  $("highlightStatus").textContent = status;
+  $("highlightLog").innerHTML = lines.map(m=>row(m, "")).join("") || `<div class="note">${esc(empty)}</div>`;
+  $("highlightLog").scrollTop = $("highlightLog").scrollHeight;
+}
+function bubbleFill(t){
+  const name = theme.toLowerCase();
+  if (name==="aurora") return hsl(195+t*150, .75, (58-t*12)/100);
+  if (name==="heat"){
+    const r = Math.round(255*Math.min(1,t*1.4));
+    const g = Math.round(255*Math.max(0,1-Math.abs(t-0.45)*2));
+    const b = Math.round(255*Math.max(0,1-t*1.3));
+    return `rgb(${r},${g},${b})`;
+  }
+  if (name==="ink"||name==="monochrome"){
+    const v = Math.round(70+t*160);
+    return `rgb(${v},${Math.min(255,v+8)},${Math.min(255,v+18)})`;
+  }
+  if (name==="white") return "#6E6AF5";
+  if (name==="pink") return "#E89AB8";
+  if (name==="youtube") return "#FF8A80";
+  return "#C4B5FD";
+}
+function hsl(h,s,l){
+  h=((h%360)+360)%360;
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  const p = h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return `rgb(${p.map(v=>Math.round((v+m)*255)).join(",")})`;
+}
+function labelColor(fill){
+  let r,g,b;
+  if (fill.startsWith("#")){
+    const n = parseInt(fill.slice(1),16);
+    r=(n>>16)&255; g=(n>>8)&255; b=n&255;
+  } else {
+    [r,g,b] = fill.match(/\d+/g).map(Number);
+  }
+  return 0.299*r+0.587*g+0.114*b>=150 ? "#0B1020" : "#F7F8FC";
+}
+function hypot(x,y){ return Math.sqrt(x*x+y*y); }
+function circleHits(x1,y1,r1,x2,y2,r2){
+  const dx=x2-x1, dy=y2-y1, distance=hypot(dx,dy);
+  if (distance===0 || distance>r1+r2+1e-8 || distance<Math.abs(r1-r2)-1e-8) return [];
+  const along=(r1*r1-r2*r2+distance*distance)/(2*distance);
+  const rise=r1*r1-along*along;
+  if (rise<-1e-8) return [];
+  const height=Math.sqrt(Math.max(0,rise));
+  const midX=x1+along*dx/distance, midY=y1+along*dy/distance;
+  const ox=-dy/distance*height, oy=dx/distance*height;
+  const points=[{x:midX+ox,y:midY+oy}];
+  if (height>1e-8) points.push({x:midX-ox,y:midY-oy});
+  return points;
+}
+function overlaps(point, radius, circles){
+  return circles.some(circle=>hypot(point.x-circle.x,point.y-circle.y)+1e-7<circle.r+radius);
+}
+function packCircles(items){
+  if (!items.length) return [];
+  const circles=[{x:0,y:0,r:1,item:items[0],rank:1}];
+  if (items.length>1) circles.push({x:3,y:0,r:2,item:items[1],rank:2});
+  for (let i=2;i<items.length;i++){
+    const radius=i+1;
+    const last=circles[circles.length-1];
+    const prev=circles[circles.length-2];
+    const vx=last.x-prev.x, vy=last.y-prev.y;
+    const choose=prefer=>{
+      const candidates=[];
+      for (let j=0;j<circles.length-1;j++){
+        for (const point of circleHits(last.x,last.y,last.r+radius,circles[j].x,circles[j].y,circles[j].r+radius)){
+          if (overlaps(point,radius,circles)) continue;
+          const wx=point.x-last.x, wy=point.y-last.y;
+          if (prefer && vx*wy-vy*wx<=0) continue;
+          let turn=Math.atan2(wy,wx)-Math.atan2(vy,vx);
+          while (turn<=-Math.PI) turn+=Math.PI*2;
+          while (turn>Math.PI) turn-=Math.PI*2;
+          candidates.push({turn, distance:hypot(point.x,point.y), point});
+        }
+      }
+      candidates.sort((a,b)=>a.turn-b.turn||a.distance-b.distance);
+      return candidates[0]?.point||null;
+    };
+    let placed=choose(true)||choose(false);
+    if (!placed){
+      placed={x:last.x+last.r+radius,y:last.y};
+      for (let step=0;step<36;step++){
+        const angle=step*Math.PI/18;
+        const point={x:last.x+Math.cos(angle)*(last.r+radius), y:last.y+Math.sin(angle)*(last.r+radius)};
+        if (!overlaps(point,radius,circles)){ placed=point; break; }
+      }
+    }
+    circles.push({x:placed.x,y:placed.y,r:radius,item:items[i],rank:radius});
+  }
+  return circles;
+}
+let camX=0, camY=0, camScale=1, fitScale=1, viewCustom=false;
+let wordDrag=null;
+function cloudFit(circles){
+  const host=$("bubbles");
+  const width=host.clientWidth, height=host.clientHeight;
+  if (width<20 || height<20) return null;
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  circles.forEach(circle=>{
+    minX=Math.min(minX, circle.x-circle.r);
+    minY=Math.min(minY, circle.y-circle.r);
+    maxX=Math.max(maxX, circle.x+circle.r);
+    maxY=Math.max(maxY, circle.y+circle.r);
+  });
+  const pad=16;
+  const scale=Math.min((width-pad*2)/Math.max(1,maxX-minX), (height-pad*2)/Math.max(1,maxY-minY));
+  return {width, height, minX, minY, maxX, maxY, scale};
+}
+function applyCamera(){
+  const circles=window._packed||[];
+  document.querySelectorAll("#bubbles .slot").forEach(slot=>{
+    const circle=circles[+slot.dataset.i];
+    if (!circle) return;
+    const size=circle.r*2*camScale;
+    slot.style.left=(camX+(circle.x-circle.r)*camScale)+"px";
+    slot.style.top=(camY+(circle.y-circle.r)*camScale)+"px";
+    slot.style.width=slot.style.height=size+"px";
+    const longest=Math.max(circle.item.label.length, String(circle.item.n).length);
+    const bubble=slot.querySelector(".bubble");
+    bubble.style.fontSize=Math.min(size*0.24, size*1.4/Math.max(1,longest))+"px";
+    const label=slot.querySelector(".label");
+    if (label) label.style.visibility=size>=36?"visible":"hidden";
+  });
+  const host=$("bubbles");
+  const bounds=host.getBoundingClientRect();
+  host.querySelectorAll(".cards").forEach(cards=>{
+    if (!cards.childElementCount) return;
+    cards.classList.remove("below");
+    cards.style.transform="";
+    let box=cards.getBoundingClientRect();
+    if (box.top<bounds.top+4){ cards.classList.add("below"); box=cards.getBoundingClientRect(); }
+    let shift=0;
+    if (box.left<bounds.left+4) shift=bounds.left+4-box.left;
+    if (box.right>bounds.right-4) shift=bounds.right-4-box.right;
+    if (shift) cards.style.transform=`translateX(calc(-50% + ${shift}px))`;
+  });
+}
+function placeCloud(circles){
+  const host=$("bubbles");
+  if (!circles.length) return;
+  const fit=cloudFit(circles);
+  if (!fit){
+    if (!host.dataset.waiting){
+      host.dataset.waiting="1";
+      requestAnimationFrame(()=>{ delete host.dataset.waiting; placeCloud(circles); });
+    }
+    return;
+  }
+  fitScale=fit.scale;
+  if (!viewCustom){
+    camScale=fit.scale;
+    camX=(fit.width-(fit.minX+fit.maxX)*camScale)/2;
+    camY=(fit.height-(fit.minY+fit.maxY)*camScale)/2;
+  }
+  const span=Math.max(1, circles.length-1);
+  const showNotes=$("messages").checked;
+  host.innerHTML=`<div class="cloud">${circles.map((circle,index)=>{
+    const saved=wholeColor(circle.item.label);
+    const fill=saved?(HL[saved]||HL.Orange).fill:bubbleFill(circles.length===1?1:(circle.rank-1)/span);
+    const ink=saved?(HL[saved]||HL.Orange).ink:labelColor(fill);
+    const key=circle.item.label.toLowerCase();
+    const mine=notes.filter(note=>note.key===key);
+    const cards=showNotes?mine.map(note=>{
+      const msg=messages.find(item=>item.id===note.messageId);
+      return `<div class="card ${note.small?"small":""}" title="${esc(msg.time+" "+msg.user+": "+msg.text)}"><button class="line" type="button" data-note="${note.id}">${rich(msg.text)}</button><button class="x" type="button" data-x="${note.id}" aria-label="Close">×</button></div>`;
+    }).join(""):"";
+    const cls=`${selectedWord===key?" on":""}${notes.some(note=>note.key===key)?" lit":""}`;
+    return `<div class="slot" data-i="${index}" style="z-index:${mine.length?5:1}"><div class="cards">${cards}</div><button class="bubble${cls}" type="button" data-word="${esc(key)}" title="${esc(circle.item.label)} · ${circle.item.n}" style="width:100%;height:100%;background:${fill};color:${ink}"><span class="label">${esc(circle.item.label)}<br><small>${circle.item.n}</small></span></button></div>`;
+  }).join("")}</div>`;
+  applyCamera();
+}
+function paintWords(reset){
+  if (reset){ notes=[]; listedNote=0; selectedWord=""; viewCustom=false; }
+  const hide = $("common").checked;
+  const counts = new Map();
+  const everyWord = new Set();
+  wordPool().forEach(m=>{
+    tokens(m.text, false).forEach(({key,raw})=>{
+      everyWord.add(key);
+      if (hide && (key.length<4 || STOP.has(key))) return;
+      const rec = counts.get(key)||{n:0,label:raw,best:0,lines:[]};
+      rec.n++;
+      const spells = rec.label.toLowerCase()===raw.toLowerCase() ? rec.best+1 : 1;
+      if (spells>rec.best){ rec.best=spells; rec.label=raw; }
+      if (!rec.lines.includes(m)) rec.lines.push(m);
+      counts.set(key, rec);
+    });
+  });
+  const limit = +$("limit").value;
+  const ranked = [...counts.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label)).slice(0,limit);
+  const rareFirst = [...ranked].sort((a,b)=>a.n-b.n||a.label.localeCompare(b.label));
+  const words = hide && counts.size!==everyWord.size ? `${counts.size}/${everyWord.size} Words` : `${counts.size} Words`;
+  const summary = wordPool().length===0 ? "No messages in this view."
+    : everyWord.size===0 ? "No words in this view."
+    : counts.size===0 ? "No words left after common words."
+    : `${wordUser?wordUser+" · ":""}${wordPool().length} msgs · ${words}`;
+  $("wordStatus").textContent = summary;
+  if (tab==="words") setStatus(summary);
+  const circles = packCircles(rareFirst);
+  window._packed = circles;
+  window._bubbles = circles.map(circle=>({key:circle.item.label.toLowerCase(), lines:circle.item.lines}));
+  if (!circles.length) $("bubbles").innerHTML = `<div class="note">${hide?"No words left after common words.":"No words in this view."}</div>`;
+  else placeCloud(circles);
+  if (!notes.length && selectedWord) showWord(selectedWord);
+  else if (!notes.length){ $("wordTitle").textContent="Click a word"; $("wordLines").innerHTML=""; }
+}
+function showWord(key){
+  selectedWord = key;
+  const bubble = (window._bubbles||[]).find(b=>b.key===key);
+  const lines = bubble? bubble.lines : [];
+  $("wordTitle").textContent = `${key} · ${lines.length}`;
+  $("wordLines").innerHTML = lines.map(m=>row(m)).join("");
+  paintWordClasses();
+}
+function paintWordClasses(){
+  document.querySelectorAll(".bubble").forEach(b=>{
+    const key = b.dataset.word;
+    b.classList.toggle("on", key===selectedWord);
+    b.classList.toggle("lit", notes.some(n=>n.key===key));
+  });
+}
+function pin(key){
+  const bubble = (window._bubbles||[]).find(b=>b.key===key);
+  if (!bubble || !bubble.lines.length) return;
+  const message = bubble.lines[bubble.lines.length-1];
+  notes = [{id:nextNote++, parentId:0, key, messageId:message.id, small:false}];
+  listedNote = 0;
+  $("messages").checked = true;
+  showWord(key);
+  paintWords(false);
+  setStatus("Pinned the newest line. Click it to open related words.");
+}
+function expand(note){
+  const msg = messages.find(m=>m.id===note.messageId);
+  const seeds = useful(msg.text);
+  if (!seeds.length){ setStatus("No useful words in that line."); return; }
+  let added = 0;
+  (window._bubbles||[]).forEach(bubble=>{
+    if (bubble.key===note.key) return;
+    let shared = null;
+    for (let i=bubble.lines.length-1;i>=0;i--){
+      const words = useful(bubble.lines[i].text);
+      if (seeds.some(seed=>words.some(word=>wordsMatch(seed,word)))){ shared = bubble.lines[i]; break; }
+    }
+    if (!shared) return;
+    if (notes.some(n=>n.messageId===shared.id)) return;
+    notes.push({id:nextNote++, parentId:note.id, key:bubble.key, messageId:shared.id, small:true});
+    added++;
+  });
+  fillBranch(note);
+  paintWords(false);
+  setStatus(added?`Opened ${added} more words.`:"That branch is already open.");
+}
+function fillBranch(note){
+  const msg = messages.find(m=>m.id===note.messageId);
+  const seeds = useful(msg.text);
+  listedNote = note.id;
+  const used = [];
+  const lines = wordPool().filter(m=>{
+    const words = useful(m.text);
+    const shared = seeds.filter(seed=>words.some(word=>wordsMatch(seed,word)));
+    if (!shared.length && m.id!==note.messageId) return false;
+    shared.forEach(seed=>{ if (m.id!==note.messageId && !used.some(u=>u.toLowerCase()===seed.toLowerCase())) used.push(seed); });
+    return true;
+  });
+  $("wordTitle").textContent = used.join(" · ") || note.key;
+  $("wordLines").innerHTML = lines.map(m=>row(m)).join("");
+}
+function clearNotes(){
+  notes = [];
+  listedNote = 0;
+  paintWords(false);
+  if (selectedWord) showWord(selectedWord);
+  else { $("wordTitle").textContent="Click a word"; $("wordLines").innerHTML=""; }
+  setStatus("Closed the word notes.");
+}
+function closeBranch(id){
+  const note = notes.find(n=>n.id===id);
+  if (!note || note.parentId===0){ clearNotes(); return; }
+  const drop = new Set();
+  const walk = current=>{ drop.add(current); notes.filter(n=>n.parentId===current).forEach(n=>walk(n.id)); };
+  walk(id);
+  const parent = notes.find(n=>n.id===note.parentId);
+  notes = notes.filter(n=>!drop.has(n.id));
+  paintWords(false);
+  if (drop.has(listedNote) && parent) fillBranch(parent);
+  setStatus("Closed that branch.");
+}
+let tabStep = 2;
+const tabLooks = [
+  {name:"Smaller", font:"11px", pad:"2px 7px", close:"2px 6px"},
+  {name:"Small", font:"12px", pad:"3px 8px", close:"3px 6px"},
+  {name:"Normal", font:"13px", pad:"3px 6px", close:"3px 6px"},
+  {name:"Large", font:"16px", pad:"6px 13px", close:"6px 10px"},
+  {name:"Larger", font:"18px", pad:"8px 16px", close:"8px 12px"}
+];
+function applyTabLook(){
+  if (applyTabLook.queued) return;
+  applyTabLook.queued = true;
+  requestAnimationFrame(()=>{
+    applyTabLook.queued = false;
+    fitTabLook();
+  });
+}
+function fitTabLook(){
+  const look = tabLooks[tabStep];
+  const tabs = $("tabs");
+  const buttons = [...tabs.querySelectorAll("button")].filter(b=>!b.closest(".bubble-menu"));
+  const base = parseFloat(look.font);
+  const pads = buttons.map(b=>(b.classList.contains("tab-close") ? look.close : look.pad).split(" ").map(Number));
+  const paint = scale=>buttons.forEach((b, i)=>{
+    b.style.fontSize = (base * scale) + "px";
+    b.style.padding = (pads[i][0] * scale) + "px " + (pads[i][1] * scale) + "px";
+  });
+  tabs.classList.remove("wrap");
+  paint(1);
+  const room = tabs.clientWidth;
+  const full = tabs.scrollWidth;
+  if (room > 0 && full > room + 1){
+    paint(0.5);
+    const half = tabs.scrollWidth;
+    const variable = (full - half) * 2;
+    const fixed = full - variable;
+    const floor = 10 / base;
+    let scale = variable > 1 ? (room - 1 - fixed) / variable : floor;
+    if (!Number.isFinite(scale)) scale = floor;
+    scale = Math.min(1, Math.max(floor, scale));
+    paint(scale);
+    if (scale === floor && tabs.scrollWidth > tabs.clientWidth + 1) tabs.classList.add("wrap");
+  }
+  $("tabSizeLabel").textContent = look.name;
+}
+let tabResizeTimer = 0;
+window.addEventListener("resize", ()=>{
+  clearTimeout(tabResizeTimer);
+  tabResizeTimer = setTimeout(applyTabLook, 100);
+});
+function paintUserTabs(){
+  $("userTabs").innerHTML = userTabs.map(name=>`<span class="user-tab"><button type="button" data-tab="user" data-user="${esc(name)}" class="${tab==="words"&&wordUser.toLowerCase()===name.toLowerCase()?"on":""}">${esc(name)} Words</button><button class="tab-close" type="button" data-close="${esc(name)}" title="Close ${esc(name)} Words">×</button></span>`).join("");
+  applyTabLook();
+}
+function paintLogTab(){
+  $("logTab").innerHTML = savedDay
+    ? `<span class="user-tab"><button type="button" data-tab="log-viewer" class="${tab==="log-viewer"?"on":""}">LogViewer ${savedDay}</button><button class="tab-close" type="button" data-close-log="1" title="Close LogViewer">×</button></span>`
+    : "";
+  applyTabLook();
+}
+function paintSavedDays(){
+  $("savedDays").innerHTML = `<button type="button" class="on" data-day="${practiceDay}">${practiceDay} &nbsp; 18k</button>`;
+}
+function openSavedLog(){
+  savedDay = practiceDay;
+  logMode = "lines";
+  $("logViewerTitle").textContent = `LogViewer ${savedDay}`;
+  paintSavedLines();
+  show("log-viewer");
+  setStatus(`LogViewer ${savedDay}. ${messages.length} saved lines. This is not live chat.`);
+}
+function savedSource(){
+  return logPlatform==="all" ? messages : messages.filter(m=>m.platform===logPlatform);
+}
+function paintSavedLines(){
+  $("savedLog").innerHTML = savedSource().map(m=>row(m,"")).join("");
+}
+function paintLogMode(){
+  document.querySelectorAll("[data-lplat]").forEach(b=>b.classList.toggle("on", b.dataset.lplat===logPlatform));
+  $("logLines").classList.toggle("on", logMode==="lines");
+  $("logChat").classList.toggle("on", logMode==="chat");
+  $("logWords").classList.toggle("on", logMode==="words");
+  $("savedLog").style.display = logMode==="lines" ? "" : "none";
+  $("logChatPage").style.display = logMode==="chat" ? "flex" : "none";
+  $("logWordsPage").style.display = logMode==="words" ? "flex" : "none";
+  if (logMode==="chat") paintLogChat();
+  if (logMode==="words") paintLogWords();
+}
+function fitSlots(host, circles, html){
+  host.innerHTML = html;
+  requestAnimationFrame(()=>{
+    const width = host.clientWidth, height = host.clientHeight;
+    if (width<20 || height<20 || !circles.length) return;
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+    circles.forEach(circle=>{
+      minX=Math.min(minX, circle.x-circle.r);
+      minY=Math.min(minY, circle.y-circle.r);
+      maxX=Math.max(maxX, circle.x+circle.r);
+      maxY=Math.max(maxY, circle.y+circle.r);
+    });
+    const scale = Math.min((width-32)/Math.max(1,maxX-minX), (height-32)/Math.max(1,maxY-minY));
+    const camX = (width-(minX+maxX)*scale)/2;
+    const camY = (height-(minY+maxY)*scale)/2;
+    host.querySelectorAll(".slot").forEach(slot=>{
+      const circle = circles[+slot.dataset.i];
+      if (!circle) return;
+      const size = circle.r*2*scale;
+      slot.style.left = (camX+(circle.x-circle.r)*scale)+"px";
+      slot.style.top = (camY+(circle.y-circle.r)*scale)+"px";
+      slot.style.width = slot.style.height = size+"px";
+    });
+  });
+}
+function paintLogChat(){
+  const source = savedSource();
+  const pool = source.slice(Math.max(0, source.length-CHAT_WINDOW));
+  const packed = packCircles(pool.slice().sort((a,b)=>a.text.length-b.text.length||a.time.localeCompare(b.time)).map(msg=>({label:msg.user, n:msg.text.length, msg})));
+  $("logChatStatus").textContent = `${pool.length} messages from this saved log`;
+  const html = `<div class="cloud">${packed.map((circle,index)=>{
+    const msg = circle.item.msg;
+    const fill = msg.platform==="twitch" ? "#4a2f78" : "#1a1a1a";
+    const edge = msg.platform==="twitch" ? "#9370db" : "#e53935";
+    return `<div class="slot" data-i="${index}"><button class="bubble" type="button" data-logchat="${msg.id}" style="width:100%;height:100%;background:${fill};color:#fff;border-color:${edge}">${esc(msg.user)}</button></div>`;
+  }).join("")}</div>`;
+  fitSlots($("logChatCloud"), packed, packed.length ? html : `<div class="note">No messages in this view.</div>`);
+}
+function paintLogWords(){
+  const hide = true;
+  const counts = new Map();
+  messages.forEach(m=>{
+    tokens(m.text, false).forEach(({key,raw})=>{
+      if (hide && (key.length<4 || STOP.has(key))) return;
+      const rec = counts.get(key)||{n:0,label:raw,best:0,lines:[]};
+      rec.n++;
+      const spells = rec.label.toLowerCase()===raw.toLowerCase() ? rec.best+1 : 1;
+      if (spells>rec.best){ rec.best=spells; rec.label=raw; }
+      if (!rec.lines.includes(m)) rec.lines.push(m);
+      counts.set(key, rec);
+    });
+  });
+  const ranked = [...counts.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label)).slice(0,40);
+  const rareFirst = [...ranked].sort((a,b)=>a.n-b.n||a.label.localeCompare(b.label));
+  const packed = packCircles(rareFirst);
+  $("logWordStatus").textContent = `${messages.length} msgs · ${counts.size} Words`;
+  const span = Math.max(1, packed.length-1);
+  const html = `<div class="cloud">${packed.map((circle,index)=>{
+    const fill = bubbleFill(packed.length===1?1:(circle.rank-1)/span);
+    const ink = labelColor(fill);
+    return `<div class="slot" data-i="${index}"><button class="bubble" type="button" data-logword="${esc(circle.item.label.toLowerCase())}" style="width:100%;height:100%;background:${fill};color:${ink}">${esc(circle.item.label)}</button></div>`;
+  }).join("")}</div>`;
+  window._logWords = packed.map(circle=>({key:circle.item.label.toLowerCase(), n:circle.item.n, lines:circle.item.lines}));
+  fitSlots($("logWordCloud"), packed, packed.length ? html : `<div class="note">No words in this view.</div>`);
+}
+let chatCamX=0, chatCamY=0, chatCamScale=1, chatFitScale=1, chatViewCustom=false;
+let chatDrag=null;
+function chatFit(circles){
+  const host=$("chatCloud");
+  const width=host.clientWidth, height=host.clientHeight;
+  if (width<20 || height<20) return null;
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  circles.forEach(circle=>{
+    minX=Math.min(minX, circle.x-circle.r);
+    minY=Math.min(minY, circle.y-circle.r);
+    maxX=Math.max(maxX, circle.x+circle.r);
+    maxY=Math.max(maxY, circle.y+circle.r);
+  });
+  const pad=16;
+  const scale=Math.min((width-pad*2)/Math.max(1,maxX-minX), (height-pad*2)/Math.max(1,maxY-minY));
+  return {width, height, minX, minY, maxX, maxY, scale};
+}
+function applyChatCamera(){
+  const circles=window._chatPacked||[];
+  document.querySelectorAll("#chatCloud .slot").forEach(slot=>{
+    const circle=circles[+slot.dataset.i];
+    if (!circle) return;
+    const msg=circle.item.msg;
+    const size=circle.r*2*chatCamScale;
+    slot.style.left=(chatCamX+(circle.x-circle.r)*chatCamScale)+"px";
+    slot.style.top=(chatCamY+(circle.y-circle.r)*chatCamScale)+"px";
+    slot.style.width=slot.style.height=size+"px";
+    const bubble=slot.querySelector(".bubble");
+    bubble.style.fontSize=Math.max(8, Math.min(14, size*0.11))+"px";
+    bubble.style.whiteSpace="pre-line";
+    bubble.innerHTML=size<36 ? "" : paintText(`${msg.user}\n${msg.time}\n${msg.text}`, "");
+  });
+}
+function placeChat(circles){
+  const host=$("chatCloud");
+  if (!circles.length) return;
+  const fit=chatFit(circles);
+  if (!fit){
+    if (!host.dataset.waiting){
+      host.dataset.waiting="1";
+      requestAnimationFrame(()=>{ delete host.dataset.waiting; placeChat(circles); });
+    }
+    return;
+  }
+  chatFitScale=fit.scale;
+  if (!chatViewCustom){
+    chatCamScale=fit.scale;
+    chatCamX=(fit.width-(fit.minX+fit.maxX)*chatCamScale)/2;
+    chatCamY=(fit.height-(fit.minY+fit.maxY)*chatCamScale)/2;
+  }
+  host.innerHTML=circles.map((circle,index)=>{
+    const msg=circle.item.msg;
+    const fill=msg.platform==="twitch" ? "#4a2f78" : "#1a1a1a";
+    const edge=msg.platform==="twitch" ? "#9370db" : "#e53935";
+    return `<div class="slot" data-i="${index}"><button class="bubble" type="button" data-chat="${msg.id}" title="${esc(msg.time+" "+msg.platform+" "+msg.user+": "+msg.text)}" style="width:100%;height:100%;background:${fill};color:#fff;border-color:${edge};font-weight:500;line-height:1.15;white-space:normal"></button></div>`;
+  }).join("");
+  applyChatCamera();
+}
+const CHAT_WINDOW = 16;
+let chatFollow = true;
+let chatStart = 0;
+function paintChatBubbles(){
+  const total = messages.length;
+  const maxStart = Math.max(0, total - CHAT_WINDOW);
+  if (chatFollow) chatStart = maxStart;
+  else chatStart = Math.max(0, Math.min(chatStart, maxStart));
+  const slider = $("chatTime");
+  slider.max = String(maxStart);
+  slider.value = String(chatStart);
+  slider.disabled = maxStart === 0;
+  const pool = messages.slice(chatStart, chatStart + CHAT_WINDOW).slice().sort((a,b)=>a.text.length-b.text.length||a.time.localeCompare(b.time));
+  const packed = packCircles(pool.map(msg=>({label:msg.user, n:msg.text.length, msg})));
+  window._chatPacked = packed;
+  const shown = pool.length;
+  $("chatBubbleStatus").textContent = !shown
+    ? "No messages in this view."
+    : chatFollow && total <= CHAT_WINDOW
+      ? `${shown} messages`
+      : chatFollow
+        ? "Latest messages"
+        : `Messages ${chatStart + 1}–${chatStart + shown} of ${total}`;
+  const host=$("chatCloud");
+  if (!packed.length){ host.innerHTML=`<div class="note">No messages in this view.</div>`; return; }
+  placeChat(packed);
+}
+function show(next){
+  tab = next;
+  document.querySelectorAll("#tabs button[data-tab], #setup, #guide").forEach(b=>b.classList.toggle("on", b.dataset.tab===next));
+  $("bubblesTab").classList.toggle("on", next==="chat-bubbles" || next==="words");
+  $("setup").classList.toggle("on", next==="setup");
+  $("guide").classList.toggle("on", next==="guide");
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("show"));
+  $("userPanel").classList.remove("show");
+  if (next==="browser" || next==="youtube-browser"){
+    document.querySelector('[data-page="live"]').classList.add("show");
+    const yt = next==="youtube-browser";
+    $("liveUrl").textContent = yt ? "youtube.com/@channel" : `twitch.tv/${guideChannel}`;
+    $("liveBody").textContent = yt
+      ? "This is a mock up of the YouTube browser. In the app it opens the streaming channel beside the Twitch browser. The live video is a link on this page."
+      : "This is a mock up of the 'Browser' tab. In the app it opens the default Twitch channel with the stream video and sound. Home goes back there. Bookmarks starts with Google, Twitch, YouTube, Discord, Slither, Moonlander, Pac-Man, Torus, and BluberryJam. History, its own logins, and its own extensions stay apart from the chat tabs.";
+    $("liveNote").textContent = yt
+      ? "The YouTube browser sits beside the Twitch browser. A | separates Web from Chat."
+      : "The Twitch browser is first. The YouTube browser sits beside it. A | separates Web from Chat.";
+  } else if (next==="forget"){
+    document.querySelector('[data-page="forget"]').classList.add("show");
+    paintForget();
+  } else if (next==="twitch-chat"||next==="youtube-chat"||next==="twitch-irc"){
+    document.querySelector('[data-page="live"]').classList.add("show");
+    const yt = next==="youtube-chat";
+    const irc = next==="twitch-irc";
+    $("liveUrl").textContent = irc ? `irc.twitch.tv #${guideChannel}` : yt ? "youtube.com/live_chat" : "twitch.tv/popout/chat";
+    $("liveBody").textContent = irc
+      ? "This is a mock up of 'Twitch IRC Chat'. It shows the checked channel. A name color comes from IRC, and the list is the last 600 lines of today's IRC file."
+      : yt
+      ? "This is a mock up of the 'YouTube Chat' room. The real page is the chat only, with no stream video and no stream audio."
+      : "This is a mock up of the 'Twitch Chat' room. The real page is the chat only, with no stream video and no stream audio.";
+    $("liveNote").textContent = irc
+      ? "Twitch IRC Chat sits in the Chat group when that switch is on."
+      : yt
+      ? "'YouTube Chat' stays open while you look at the other tabs."
+      : "'Twitch Chat' stays open while you look at the other tabs. When online, real Twitch channel emotes are shown.";
+  } else if (next==="chat-bubbles"){
+    document.querySelector('[data-page="chat-bubbles"]').classList.add("show");
+    paintChatBubbles();
+  } else if (next==="copied"){
+    document.querySelector('[data-page="copied"]').classList.add("show");
+    showScratch(scratchView);
+  } else if (next==="highlights"){
+    document.querySelector('[data-page="highlights"]').classList.add("show");
+    paintHighlightHistory();
+  } else if (next==="words"){
+    document.querySelector('[data-page="words"]').classList.add("show");
+    document.querySelector("#tabs button[data-tab='words']").classList.toggle("on", !wordUser);
+    document.querySelectorAll("[data-scope]").forEach(b=>b.classList.toggle("on", b.dataset.scope===scope));
+    paintWords(false);
+  } else if (next==="setup"){
+    document.querySelector('[data-page="setup"]').classList.add("show");
+    paintSavedDays();
+  } else if (next==="guide"){
+    document.querySelector('[data-page="guide"]').classList.add("show");
+  } else if (next==="log-viewer"){
+    document.querySelector('[data-page="log-viewer"]').classList.add("show");
+    paintLogMode();
+  } else {
+    filter = next;
+    document.querySelector('[data-page="log"]').classList.add("show");
+    paintLog();
+    setStatus(`${logSource().length} messages`);
+  }
+  $("caption").textContent = next==="words" && wordUser
+    ? `${wordUser} Words counts only that nickname. All, Twitch, and YouTube still limit the room. × closes this tab. Word Bubbles itself stays.`
+    : captions[next]||"";
+  paintUserTabs();
+  paintLogTab();
+}
+function openUserWords(name){
+  if (filter==="all"||filter==="twitch"||filter==="youtube") scope = filter;
+  const existing = userTabs.find(n=>n.toLowerCase()===name.toLowerCase());
+  if (!existing) userTabs.push(name);
+  wordUser = existing||name;
+  notes = [];
+  selectedWord = "";
+  viewCustom = false;
+  show("words");
+}
+function openMenu(x,y,id,inCopied){
+  const menu = $("menu");
+  menu.dataset.id = id;
+  const msg = messages.find(m=>m.id===id);
+  const lit = msg && highlights.some(item=>item.word.toLowerCase()===msg.user.toLowerCase());
+  menu.innerHTML = ["Chat","Shared/Paired","Word Bubbles","Copy"].map(label=>`<button type="button" data-act="${label}">${label}</button>`).join("")
+    + `<button type="button" data-act="Highlight">${lit?"✓ ":""}Highlight</button><button type="button" data-act="Note">Note</button><button type="button" data-act="Current Messages">Current Messages</button>`;
+  if (inCopied) menu.innerHTML += `<button type="button" data-act="Delete">Delete</button>`;
+  menu.style.display = "block";
+  menu.style.left = Math.min(x, innerWidth-210)+"px";
+  menu.style.top = Math.min(y, innerHeight-160)+"px";
+}
+function jump(list, box, which){
+  const q = box.value.trim().toLowerCase();
+  const nodes = [...list.querySelectorAll("article")].filter(n=>{
+    const m = messages.find(item=>item.id===+n.dataset.id);
+    return q && `${m.user} ${m.text}`.toLowerCase().includes(q);
+  });
+  if (!nodes.length){ setStatus(q?"No match.":"Type a word to find."); return; }
+  if (which.n<0) which.n = which.dir<0 ? 0 : -1;
+  which.n = (which.n + which.dir + nodes.length) % nodes.length;
+  const node = nodes[which.n];
+  const m = messages.find(item=>item.id===+node.dataset.id);
+  node.querySelector(".msg").innerHTML = m.badge==="LIVE" ? esc(m.user) : rich(m.text, q);
+  node.scrollIntoView({block:"center"});
+  setStatus(`Match ${which.n+1} of ${nodes.length}`);
+}
+const logJump = {n:-1, dir:1};
+const userJump = {n:-1, dir:1};
+
+$("tabs").onclick = e=>{
+  if (suppressTabClick){ suppressTabClick = false; return; }
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (button.dataset.closeLog){
+    savedDay = "";
+    logMode = "lines";
+    show(tab==="log-viewer" ? "all" : tab);
+    return;
+  }
+  if (button.dataset.tab==="log-viewer"){ show("log-viewer"); return; }
+  const close = button.dataset.close;
+  if (close){
+    userTabs = userTabs.filter(n=>n!==close);
+    if (wordUser===close){ wordUser=""; notes=[]; viewCustom=false; show("words"); }
+    else paintUserTabs();
+    return;
+  }
+  if (button.dataset.tab==="user"){
+    wordUser = button.dataset.user;
+    notes=[]; selectedWord=""; viewCustom=false;
+    show("words");
+    return;
+  }
+  if (button.id==="bubblesTab"){
+    $("bubbleMenu").classList.toggle("open");
+    return;
+  }
+  $("bubbleMenu").classList.remove("open");
+  if (button.dataset.tab==="words"){ wordUser=""; viewCustom=false; }
+  if (button.dataset.tab){ notes=[]; show(button.dataset.tab); }
+};
+document.addEventListener("click", e=>{
+  if (!e.target.closest(".bubble-tab")) $("bubbleMenu").classList.remove("open");
+});
+$("setup").onclick = ()=>show("setup");
+$("guide").onclick = ()=>show("guide");
+$("openLog").onclick = ()=>openSavedLog();
+$("openFolder").onclick = ()=>setStatus("In the app, Open folder shows Documents\\BluberryJam\\Logs in File Explorer.");
+function setTabStep(step){
+  tabStep = Math.max(0, Math.min(tabLooks.length-1, step));
+  applyTabLook();
+  setStatus("Tab buttons are " + tabLooks[tabStep].name.toLowerCase() + ".");
+}
+$("tabSmaller").onclick = ()=>setTabStep(tabStep-1);
+$("tabNormal").onclick = ()=>setTabStep(2);
+$("tabLarger").onclick = ()=>setTabStep(tabStep+1);
+const messageFonts = [10,11,12,13,14,15,16,18,20,22,24,28];
+const messageHeights = [0,2,4,6,8,10,12,14,16,20,24,28,32];
+let messageFont = 14;
+let messageHeight = 8;
+$("messageFont").innerHTML = messageFonts.map(n=>`<option value="${n}"${n===messageFont?" selected":""}>${n}</option>`).join("");
+function paintMessageSample(){
+  const sample = messages.find(m=>/PEPPERONI/i.test(m.text)) || messages[0];
+  $("messageSample").innerHTML = sample ? row(sample, "") : "";
+}
+function applyMessageChrome(){
+  $("app").style.setProperty("--msg", messageFont + "px");
+  $("app").style.setProperty("--row-pad", messageHeight + "px");
+  $("messageHeightLabel").textContent = messageHeight;
+  $("messageTaller").disabled = messageHeight === messageHeights[messageHeights.length - 1];
+  $("messageShorter").disabled = messageHeight === messageHeights[0];
+}
+function nudgeMessageHeight(step){
+  const index = messageHeights.indexOf(messageHeight);
+  const next = Math.max(0, Math.min(messageHeights.length - 1, index + step));
+  if (next === index) return;
+  messageHeight = messageHeights[next];
+  applyMessageChrome();
+  setStatus("Message height is " + messageHeight + ".");
+}
+$("messageFont").onchange = ()=>{
+  messageFont = +$("messageFont").value;
+  applyMessageChrome();
+  setStatus("Message text is " + messageFont + ".");
+};
+$("messageTaller").onclick = ()=>nudgeMessageHeight(1);
+$("messageShorter").onclick = ()=>nudgeMessageHeight(-1);
+paintMessageSample();
+applyMessageChrome();
+const turns = [["Normal",0],["Portrait",90],["Upside down",180],["Portrait flipped",270]];
+const sizes = [["This monitor","0"],["1280×720","1280"],["1600×900","1600"],["1920×1080","1920"],["2560×1440","2560"]];
+let displayAngle = 0;
+$("turns").innerHTML = turns.map(([name,angle])=>`<button class="swatch${angle===0?" on":""}" type="button" data-turn="${angle}">${name}</button>`).join("");
+$("sizes").innerHTML = sizes.map(([name,width],i)=>`<button class="swatch${i===0?" on":""}" type="button" data-size="${width}">${name}</button>`).join("");
+$("turns").onclick = e=>{
+  const angle = +e.target.dataset.turn;
+  if (!e.target.dataset.turn && e.target.dataset.turn!=="0") return;
+  displayAngle = angle;
+  const app = $("app");
+  app.style.transformOrigin = "center center";
+  app.style.transform = angle ? `rotate(${angle}deg)` : "";
+  document.querySelectorAll("[data-turn]").forEach(b=>b.classList.toggle("on", +b.dataset.turn===angle));
+  const label = {0:"Normal. Landscape, right side up.",90:"Portrait.",180:"Upside down.",270:"Portrait flipped."}[angle];
+  setStatus(label + " On Windows this turns the monitor BluberryJam is on. Android turns with the device.");
+};
+$("sizes").onclick = e=>{
+  const width = e.target.dataset.size;
+  if (!width) return;
+  document.querySelectorAll("[data-size]").forEach(b=>b.classList.toggle("on", b.dataset.size===width));
+  setStatus(width==="0"
+    ? "On Windows this monitor keeps its current pixel size. Portrait still swaps the sides. Android turns with the device."
+    : `On Windows, ${e.target.textContent} sets this monitor. Portrait uses the swapped size. Android turns with the device.`);
+};
+$("saveLogs").onchange = ()=>setStatus($("saveLogs").checked?"Daily logs are on.":"Daily logs are off. This window still shows chat.");
+function paintHighlightList(){
+  $("highlightColors").innerHTML = Object.keys(HL).map(name=>{
+    const tone = HL[name];
+    return `<button type="button" data-color="${name}" class="${highlightPick===name?"on":""}" style="background:${tone.fill};color:${tone.ink}">${name}<br><small>${COLOR_NOTE[name]||"Do"}</small></button>`;
+  }).join("");
+  $("highlightList").innerHTML = highlights.map((item,index)=>{
+    const tone = HL[item.color]||HL.Orange;
+    const note = COLOR_NOTE[item.color] || "Do";
+    return `<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="hl" style="background:${tone.fill};color:${tone.ink};text-align:center">${esc(item.word)}<br><small>${note}</small></span><button type="button" data-remove="${index}">Remove</button></div>`;
+  }).join("");
+}
+$("highlightColors").onclick = e=>{
+  const button = e.target.closest("[data-color]");
+  if (!button) return;
+  const color = button.dataset.color;
+  highlightPick = color;
+  const note = COLOR_NOTE[color] || "Do";
+  setStatus(`${color} plays ${note}.`);
+  playBell(note);
+  paintHighlightList();
+};
+$("addHighlight").onclick = ()=>{
+  const word = $("highlightWord").value.trim();
+  if (!word){ setStatus("Enter a word to highlight."); return; }
+  highlights = highlights.filter(item=>item.word.toLowerCase()!==word.toLowerCase());
+  highlights.push({word, color:highlightPick});
+  $("highlightWord").value = "";
+  setStatus(`${word} is ${highlightPick}.`);
+  repaintHighlights();
+};
+$("highlightList").onclick = e=>{
+  if (e.target.dataset.remove==null) return;
+  const word = highlights[+e.target.dataset.remove]?.word || "";
+  highlights.splice(+e.target.dataset.remove, 1);
+  setStatus(`Removed ${word}.`);
+  repaintHighlights();
+};
+$("highlightChannel").onchange = ()=>{
+  highlightChannel = $("highlightChannel").checked;
+  setStatus(highlightChannel?"The open Twitch channel is highlighted in green.":"Channel highlight is off.");
+  repaintHighlights();
+};
+$("highlightSounds").onchange = ()=>{
+  highlightSounds = $("highlightSounds").checked;
+  setStatus(highlightSounds?"Highlight sounds are on.":"Highlight sounds are off.");
+};
+paintHighlightList();
+document.querySelectorAll("[data-scope]").forEach(b=>b.onclick=()=>{
+  scope=b.dataset.scope; notes=[]; selectedWord=""; paintWords(true);
+  document.querySelectorAll("[data-scope]").forEach(x=>x.classList.toggle("on", x===b));
+});
+$("chatTime").oninput = ()=>{
+  const max = Number($("chatTime").max);
+  chatStart = Number($("chatTime").value);
+  chatFollow = max <= 0 || chatStart >= max;
+  chatViewCustom = false;
+  paintChatBubbles();
+};
+$("limit").oninput = ()=>{ notes=[]; paintWords(true); };
+$("common").onchange = ()=>{ notes=[]; paintWords(true); };
+$("messages").onchange = ()=>paintWords(false);
+$("bubbles").onclick = e=>{
+  const x = e.target.dataset.x;
+  if (x){ closeBranch(+x); return; }
+  const noteId = e.target.dataset.note;
+  if (noteId){ expand(notes.find(n=>n.id===+noteId)); return; }
+  const word = e.target.closest("[data-word]")?.dataset.word;
+  if (word) showWord(word);
+};
+$("bubbles").oncontextmenu = e=>{
+  if (!e.target.closest("#bubbles")) return;
+  e.preventDefault();
+  if (notes.length){ clearNotes(); return; }
+  const word = e.target.closest("[data-word]")?.dataset.word;
+  if (word) pin(word);
+};
+document.addEventListener("keydown", e=>{
+  if (e.key==="Escape" && tab==="words" && notes.length) clearNotes();
+});
+document.addEventListener("contextmenu", e=>{
+  const name = e.target.closest(".name");
+  if (!name || !name.dataset.id) return;
+  e.preventDefault();
+  openMenu(e.clientX, e.clientY, +name.dataset.id, !!name.closest("#copiedLog"));
+});
+$("menu").onclick = e=>{
+  const act = e.target.dataset.act;
+  const msg = messages.find(m=>m.id===+$("menu").dataset.id);
+  $("menu").style.display = "none";
+  if (!msg || !act) return;
+  if (act==="Chat"){
+    sharedSource = -1;
+    selectedMessage = msg.id;
+    if (!["all","twitch","youtube"].includes(tab)) show("all");
+    $("userTitle").textContent = msg.user;
+    $("userLog").innerHTML = messages.filter(m=>m.user.toLowerCase()===msg.user.toLowerCase()).map(m=>row(m)).join("");
+    $("userPanel").classList.add("show");
+    markRows();
+    setStatus(`${$("userLog").children.length} lines from ${msg.user}.`);
+  } else if (act==="Shared/Paired"){
+    const seeds = useful(msg.text);
+    if (!seeds.length){ setStatus("No useful words in that line."); return; }
+    const scopeNow = filter;
+    if (!["all","twitch","youtube"].includes(tab)) show("all");
+    const used = [];
+    const lines = messages.filter(m=>{
+      if ((scopeNow==="twitch"||scopeNow==="youtube") && m.platform!==scopeNow) return false;
+      const words = useful(m.text);
+      const shared = seeds.filter(seed=>words.some(word=>wordsMatch(seed,word)));
+      if (!shared.length && m.id!==msg.id) return false;
+      shared.forEach(seed=>{ if (m.id!==msg.id && !used.includes(seed)) used.push(seed); });
+      return true;
+    });
+    const words = used.join(" · ") || "No other matches";
+    sharedSource = msg.id;
+    selectedMessage = msg.id;
+    $("userTitle").textContent = "Shared/Paired · " + words;
+    $("userLog").innerHTML = lines.map(m=>row(m)).join("");
+    $("userPanel").classList.add("show");
+    const hit = [...$("userLog").querySelectorAll("article")].find(node=>+node.dataset.id===msg.id);
+    if (hit) hit.scrollIntoView({block:"center"});
+    markRows();
+    setStatus(`${lines.length} lines share ${used.join(" · ") || "those words"}.`);
+  } else if (act==="Word Bubbles"){
+    openUserWords(msg.user);
+  } else if (act==="Copy"){
+    if (!copied.includes(msg)) copied.push(msg);
+    show("copied");
+    setStatus("Copied that line.");
+  } else if (act==="Highlight"){
+    const at = highlights.findIndex(item=>item.word.toLowerCase()===msg.user.toLowerCase());
+    if (at>=0) highlights.splice(at,1);
+    else highlights.push({word:msg.user, color:"Green"});
+    repaintHighlights();
+    setStatus(at>=0 ? `${msg.user} is no longer highlighted.` : `${msg.user} is highlighted in green, Mi.`);
+  } else if (act==="Note"){
+    const text = prompt(`Note for ${msg.user}`, msgNotes[msg.id]||"");
+    if (text===null) return;
+    if (text.trim()) msgNotes[msg.id] = text.trim();
+    else delete msgNotes[msg.id];
+    repaintHighlights();
+    setStatus(text.trim() ? "Note saved. 'Highlights' lists it under Notes." : "Note removed.");
+  } else if (act==="Current Messages"){
+    if (!["all","twitch","youtube"].includes(tab)) show("all");
+    const lines = messages.filter(m=>m.user.toLowerCase()===msg.user.toLowerCase()).slice(-10);
+    $("userTitle").textContent = "Current Messages";
+    $("userLog").innerHTML = lines.map(m=>row(m)).join("") || `<div class="note">No recent messages.</div>`;
+    $("userPanel").classList.add("show");
+    $("userLog").scrollTop = $("userLog").scrollHeight;
+    setStatus(lines.length ? `Last ${lines.length} lines from ${msg.user}.` : "No recent messages.");
+  } else if (act==="Delete"){
+    const i = copied.indexOf(msg);
+    if (i>=0) copied.splice(i,1);
+    show("copied");
+  }
+};
+$("closeUser").onclick = ()=>{ sharedSource = -1; markRows(); $("userPanel").classList.remove("show"); };
+function markRows(){
+  document.querySelectorAll("article.row").forEach(row=>{
+    const id = +row.dataset.id;
+    row.classList.toggle("source", id===selectedMessage || id===sharedSource);
+  });
+}
+document.addEventListener("click", e=>{
+  if (e.target.closest("#menu") || e.target.closest("[data-del]")) return;
+  const row = e.target.closest("article.row");
+  if (!row) return;
+  selectedMessage = +row.dataset.id;
+  markRows();
+});
+document.querySelectorAll("[data-lplat]").forEach(b=>b.onclick = ()=>{
+  logPlatform = b.dataset.lplat;
+  paintSavedLines();
+  paintLogMode();
+  setStatus(logPlatform==="all" ? "Log Viewer shows both rooms." : `Log Viewer shows ${logPlatform==="twitch"?"Twitch":"YouTube"} only.`);
+});
+document.querySelectorAll("[data-hview]").forEach(b=>b.onclick = ()=>{ hview = b.dataset.hview; paintHighlightHistory(); });
+$("highlightLog").addEventListener("click", e=>{
+  const line = e.target.closest("[data-gift-line]");
+  if (line){
+    const row = gifts.find(item=>item.nick===line.dataset.giftLine);
+    if (!row || row.dismissed) return;
+    row.dismissed = true;
+    paintHighlightHistory();
+    setStatus("That System line is cleared.");
+    return;
+  }
+  const nick = e.target.closest("[data-gift]")?.dataset.gift;
+  if (!nick) return;
+  const gift = gifts.find(item=>item.nick===nick);
+  if (!gift || gift.replied) return;
+  gift.replied = true;
+  if (navigator.clipboard) navigator.clipboard.writeText(gift.reply).catch(()=>{});
+  paintHighlightHistory();
+  setStatus("The reply is ready. That name is marked Replied.");
+});
+$("meName").oninput = ()=>{ if (tab==="highlights") paintHighlightHistory(); };
+$("logLines").onclick = ()=>{ logMode = "lines"; paintLogMode(); };
+$("logChat").onclick = ()=>{ logMode = "chat"; paintLogMode(); };
+$("logWords").onclick = ()=>{ logMode = "words"; paintLogMode(); };
+$("logChatCloud").onclick = e=>{
+  const id = e.target.closest("[data-logchat]")?.dataset.logchat;
+  if (id==null) return;
+  const msg = messages.find(item=>item.id===+id);
+  if (msg) setStatus(`${msg.user} · ${msg.time}`);
+};
+$("logWordCloud").onclick = e=>{
+  const key = e.target.closest("[data-logword]")?.dataset.logword;
+  if (!key) return;
+  const bubble = (window._logWords||[]).find(item=>item.key===key);
+  if (bubble) setStatus(`${bubble.lines.length} lines contain ${key}.`);
+};
+$("copiedLog").onclick = e=>{
+  if (e.target.dataset.del==null) return;
+  copied.splice(+e.target.dataset.del,1);
+  paintCopied();
+};
+$("copyAll").onclick = async ()=>{
+  const text = copied.map(m=>`[${m.time}] ${m.platform} ${m.user||m.badge}: ${m.text}`).join("\n");
+  try { await navigator.clipboard.writeText(text); setStatus("Copied the scratch pad."); }
+  catch { setStatus("The browser kept the clipboard closed."); }
+};
+$("search").oninput = ()=>{ query=$("search").value.trim(); logJump.n=-1; paintLog(); };
+$("next").onclick = ()=>{ logJump.dir=1; jump($("log"), $("search"), logJump); };
+$("prev").onclick = ()=>{ logJump.dir=-1; jump($("log"), $("search"), logJump); };
+$("userSearch").oninput = ()=>{ userQuery=$("userSearch").value.trim(); userHit=-1; };
+$("userNext").onclick = ()=>{ userJump.dir=1; userJump.n=userHit; const box=$("userSearch"); jump($("userLog"), box, userJump); userHit=userJump.n; };
+$("userPrev").onclick = ()=>{ userJump.dir=-1; userJump.n=userHit; jump($("userLog"), $("userSearch"), userJump); userHit=userJump.n; };
+document.addEventListener("click", e=>{
+  if (!e.target.closest("#menu") && !e.target.classList.contains("name")) $("menu").style.display="none";
+});
+$("swatches").innerHTML = Object.keys(THEMES).map(name=>`<button class="swatch" type="button" data-theme="${name}">${name}</button>`).join("");
+$("swatches").onclick = e=>{
+  const name = e.target.dataset.theme;
+  if (!name) return;
+  theme = name;
+  const [windowColor,bar,text,muted,border] = THEMES[name];
+  const app = $("app");
+  app.style.setProperty("--window", windowColor);
+  app.style.setProperty("--bar", bar);
+  app.style.setProperty("--text", text);
+  app.style.setProperty("--muted", muted);
+  app.style.setProperty("--border", border);
+  app.classList.toggle("light-rows", name==="White"||name==="Pink");
+  document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("on", b.dataset.theme===name));
+  if (tab==="words") paintWords(false);
+  setStatus(`${name} background. Twitch rows stay purple. YouTube rows stay dark.`);
+};
+document.querySelector('[data-theme="Dark"]').classList.add("on");
+window.addEventListener("resize", ()=>{
+  if (tab==="words" && window._packed) placeCloud(window._packed);
+  if (tab==="chat-bubbles" && window._chatPacked) placeChat(window._chatPacked);
+});
+$("bubbles").addEventListener("wheel", e=>{
+  const circles=window._packed||[];
+  if (!circles.length || camScale<=0 || tab!=="words") return;
+  e.preventDefault();
+  const bounds=$("bubbles").getBoundingClientRect();
+  const x=e.clientX-bounds.left, y=e.clientY-bounds.top;
+  const worldX=(x-camX)/camScale, worldY=(y-camY)/camScale;
+  const floor=Math.max(0.05, fitScale*0.25);
+  const ceiling=Math.max(floor, fitScale*40);
+  camScale=Math.min(ceiling, Math.max(floor, camScale*(e.deltaY<0?1.12:1/1.12)));
+  camX=x-worldX*camScale;
+  camY=y-worldY*camScale;
+  viewCustom=true;
+  applyCamera();
+}, {passive:false});
+$("bubbles").addEventListener("mousedown", e=>{
+  if (e.button!==1 || tab!=="words" || !(window._packed||[]).length) return;
+  e.preventDefault();
+  wordDrag={x:e.clientX, y:e.clientY};
+  $("bubbles").classList.add("grabbing");
+});
+window.addEventListener("mousemove", e=>{
+  if (wordDrag){
+    camX+=e.clientX-wordDrag.x;
+    camY+=e.clientY-wordDrag.y;
+    wordDrag={x:e.clientX, y:e.clientY};
+    viewCustom=true;
+    applyCamera();
+  }
+  if (chatDrag){
+    chatCamX+=e.clientX-chatDrag.x;
+    chatCamY+=e.clientY-chatDrag.y;
+    chatDrag={x:e.clientX, y:e.clientY};
+    chatViewCustom=true;
+    applyChatCamera();
+  }
+});
+window.addEventListener("mouseup", e=>{
+  if (e.button!==1) return;
+  if (wordDrag){
+    wordDrag=null;
+    $("bubbles").classList.remove("grabbing");
+  }
+  if (chatDrag){
+    chatDrag=null;
+    $("chatCloud").classList.remove("grabbing");
+  }
+});
+$("bubbles").addEventListener("auxclick", e=>{ if (e.button===1) e.preventDefault(); });
+$("chatCloud").addEventListener("wheel", e=>{
+  const circles=window._chatPacked||[];
+  if (!circles.length || chatCamScale<=0 || tab!=="chat-bubbles") return;
+  e.preventDefault();
+  const bounds=$("chatCloud").getBoundingClientRect();
+  const x=e.clientX-bounds.left, y=e.clientY-bounds.top;
+  const worldX=(x-chatCamX)/chatCamScale, worldY=(y-chatCamY)/chatCamScale;
+  const floor=Math.max(0.05, chatFitScale*0.25);
+  const ceiling=Math.max(floor, chatFitScale*40);
+  chatCamScale=Math.min(ceiling, Math.max(floor, chatCamScale*(e.deltaY<0?1.12:1/1.12)));
+  chatCamX=x-worldX*chatCamScale;
+  chatCamY=y-worldY*chatCamScale;
+  chatViewCustom=true;
+  applyChatCamera();
+}, {passive:false});
+$("chatCloud").addEventListener("mousedown", e=>{
+  if (e.button!==1 || tab!=="chat-bubbles" || !(window._chatPacked||[]).length) return;
+  e.preventDefault();
+  chatDrag={x:e.clientX, y:e.clientY};
+  $("chatCloud").classList.add("grabbing");
+});
+$("chatCloud").addEventListener("auxclick", e=>{ if (e.button===1) e.preventDefault(); });
+$("chatCloud").addEventListener("click", e=>{
+  const button=e.target.closest("[data-chat]");
+  if (!button) return;
+  const msg=messages.find(item=>String(item.id)===button.dataset.chat);
+  if (!msg) return;
+  $("chatBubbleTitle").textContent=`${msg.user} · ${msg.time}`;
+  $("chatBubbleLine").innerHTML=row(msg, "");
+});
+let screenDrag=null;
+function screenList(){
+  const list=["browser","youtube-browser","twitch-chat","twitch-irc","youtube-chat","all","twitch","youtube"];
+  if (savedDay) list.push("log-viewer");
+  list.push("highlights");
+  if ($("forgetToggle").checked) list.push("forget");
+  list.push("chat-bubbles","words");
+  userTabs.forEach(name=>list.push("user:"+name));
+  list.push("copied");
+  return list;
+}
+function screenNow(){
+  if (tab==="setup") return "";
+  return tab==="words" && wordUser ? "user:"+wordUser : tab;
+}
+function openScreen(id){
+  if (id.startsWith("user:")){
+    wordUser=id.slice(5); notes=[]; selectedWord=""; viewCustom=false; show("words");
+    return;
+  }
+  if (id==="words"){ wordUser=""; notes=[]; selectedWord=""; viewCustom=false; }
+  show(id);
+}
+function placeScreenDrag(dx){
+  const list=screenList();
+  const width=$("stage").clientWidth||1;
+  let index=list.indexOf(screenDrag.origin);
+  if (index<0) index=0;
+  while (dx<=-width && index<list.length-1){ dx+=width; index++; }
+  while (dx>=width && index>0){ dx-=width; index--; }
+  if (index<=0 && dx>0) dx=0;
+  if (index>=list.length-1 && dx<0) dx=0;
+  const neighbor=dx<0?list[index+1]:dx>0?list[index-1]:"";
+  const key=list[index]+">"+(neighbor||"");
+  if (key!==screenDrag.key){
+    screenDrag.key=key;
+    document.querySelectorAll(".page").forEach(page=>page.style.transform="");
+    openScreen(list[index]);
+    const page=document.querySelector(".page.show");
+    const ghost=$("swipeGhost");
+    ghost.innerHTML="";
+    if (neighbor && page){
+      const clone=page.cloneNode(true);
+      clone.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
+      clone.classList.add("show");
+      ghost.appendChild(clone);
+      ghost.style.display="block";
+      openScreen(neighbor);
+    } else ghost.style.display="none";
+  }
+  const shown=document.querySelector(".page.show");
+  if (shown) shown.style.transform=neighbor?`translateX(${dx<0?dx+width:dx-width}px)`:"translateX(0)";
+  $("swipeGhost").style.transform=`translateX(${dx}px)`;
+  screenDrag.dx=dx;
+  screenDrag.index=index;
+}
+function clearScreenDrag(){
+  $("swipeGhost").style.display="none";
+  $("swipeGhost").innerHTML="";
+  $("swipeGhost").style.transform="";
+  document.querySelectorAll(".page").forEach(page=>page.style.transform="");
+}
+let suppressTabClick = false;
+$("tabs").addEventListener("pointerdown", e=>{
+  if (e.button!==0) return;
+  const origin = screenNow() || screenList()[0];
+  screenDrag={id:e.pointerId, x:e.clientX, y:e.clientY, on:false, origin, key:"", dx:0, index:0};
+});
+window.addEventListener("pointermove", e=>{
+  if (!screenDrag || e.pointerId!==screenDrag.id) return;
+  const dx=e.clientX-screenDrag.x, dy=e.clientY-screenDrag.y;
+  if (!screenDrag.on){
+    if (Math.hypot(dx,dy)<14) return;
+    if (Math.abs(dx)<Math.abs(dy)*1.15){ screenDrag=null; return; }
+    screenDrag.on=true;
+  }
+  placeScreenDrag(dx);
+});
+function endScreenDrag(e){
+  if (!screenDrag || (e && e.pointerId!==screenDrag.id)) return;
+  const drag=screenDrag;
+  screenDrag=null;
+  if (!drag.on) return;
+  suppressTabClick = true;
+  setTimeout(()=>{ suppressTabClick = false; }, 0);
+  const width=$("stage").clientWidth||1;
+  const list=screenList();
+  let index=drag.index;
+  if (drag.dx<=-width*0.22 && index<list.length-1) index++;
+  else if (drag.dx>=width*0.22 && index>0) index--;
+  clearScreenDrag();
+  openScreen(list[Math.max(0, Math.min(list.length-1, index))]);
+}
+window.addEventListener("pointerup", endScreenDrag);
+window.addEventListener("pointercancel", endScreenDrag);
+
+let scratchView = "room";
+const roomLines = [];
+let roomPlain = false;
+function paintRoom(){
+  const log = $("roomLog");
+  if (!log) return;
+  log.innerHTML = roomLines.length ? roomLines.map(line => line.plain
+    ? `<article class="row plain"><span class="msg">${esc(line.text)}</span></article>`
+    : `<article class="row twitch"><span class="time">${esc(line.time)}</span><button type="button" class="name" style="color:#9146FF">${esc(line.user)}</button><span class="msg">${esc(line.text)}</span></article>`
+  ).join("") : `<div class="note">Type here and press Enter. # posts a fake chat line. abc is a plain editor. Nothing is sent.</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+function postRoom(){
+  const text = $("roomBox").value.trim();
+  if (!text) return;
+  roomLines.push({
+    plain: roomPlain,
+    text,
+    time: new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}),
+    user: "You"
+  });
+  $("roomBox").value = "";
+  paintRoom();
+}
+function showScratch(view){
+  scratchView = view;
+  ["room","paint","copied"].forEach(name=>{
+    const pane = $("scratch" + name[0].toUpperCase() + name.slice(1));
+    if (pane) pane.style.display = view===name ? "flex" : "none";
+  });
+  document.querySelectorAll("[data-scratch]").forEach(b=>b.classList.toggle("on", b.dataset.scratch===view));
+  if (view==="copied") paintCopied();
+  if (view==="room") paintRoom();
+  if (view==="paint"){
+    bootPaint();
+    requestAnimationFrame(bootPaint);
+  }
+}
+document.querySelector('[data-page="copied"]').addEventListener("click", e=>{
+  const pick = e.target.closest("[data-scratch]");
+  if (pick) showScratch(pick.dataset.scratch);
+});
+$("roomEnter").onclick = postRoom;
+$("roomBox").addEventListener("keydown", e=>{
+  if (e.key==="Enter"){ e.preventDefault(); postRoom(); }
+});
+function applyRoomMode(){
+  $("roomHash").textContent = roomPlain ? "abc" : "#";
+  $("roomHash").title = roomPlain ? "Plain editor. Click for a fake chat room." : "Fake chat room. Click for a plain editor.";
+  $("roomLog").style.display = roomPlain ? "none" : "";
+  $("roomBox").style.display = roomPlain ? "none" : "";
+  $("roomEnter").style.display = roomPlain ? "none" : "";
+  $("roomPad").style.display = roomPlain ? "block" : "none";
+  if (roomPlain) $("roomPad").focus();
+}
+$("roomHash").onclick = ()=>{
+  roomPlain = !roomPlain;
+  applyRoomMode();
+};
+
+let paintReady = false;
+function bootPaint(){
+  const W = 760, H = 580;
+  const out = $("paintOut");
+  const stage = out.parentElement;
+  const layers = [0,1,2].map(()=>{
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    return c;
+  });
+  const ctxs = layers.map(c=>c.getContext("2d"));
+  const undo = [[],[],[]];
+  let tool = "brush", size = 18, opacity = 0.35, hardness = 0.3, layer = 0;
+  let hue = 0, sat = 0, val = 0.95, color = "#111111";
+  let zoom = 1, panX = 24, panY = 16, drawing = false, panning = false, space = false, last = null;
+  function hexToRgb(hex){
+    const n = parseInt(hex.slice(1), 16);
+    return {r:(n>>16)&255, g:(n>>8)&255, b:n&255};
+  }
+  function hsvToRgb(h,s,v){
+    const i = Math.floor(h*6), f = h*6-i, p = v*(1-s), q = v*(1-f*s), t = v*(1-(1-f)*s);
+    const m = [v,q,p,p,t,v][i%6], n = [t,v,v,q,p,p][i%6], o = [p,p,t,v,v,q][i%6];
+    return {r:m*255|0, g:n*255|0, b:o*255|0};
+  }
+  function rgbToHex(r,g,b){
+    return "#" + [r,g,b].map(n=>n.toString(16).padStart(2,"0")).join("");
+  }
+  function paintColor(){
+    if (sat<=0.001) return;
+    const rgb = hsvToRgb(hue, sat, val);
+    color = rgbToHex(rgb.r, rgb.g, rgb.b);
+    $("paintSwatch").style.background = color;
+  }
+  function fitPaint(){
+    out.width = Math.max(1, stage.clientWidth);
+    out.height = Math.max(1, stage.clientHeight);
+    paintComposite();
+  }
+  function paintComposite(){
+    const g = out.getContext("2d");
+    g.setTransform(1,0,0,1,0,0);
+    g.clearRect(0,0,out.width,out.height);
+    g.fillStyle = "#2d2d30";
+    g.fillRect(0,0,out.width,out.height);
+    g.setTransform(zoom,0,0,zoom,panX,panY);
+    g.fillStyle = "#111";
+    g.fillRect(6,6,W,H);
+    g.fillStyle = "#fff";
+    g.fillRect(0,0,W,H);
+    layers.forEach(c=>g.drawImage(c,0,0));
+    $("paintZoom").textContent = "Zoom: " + Math.round(zoom*100) + "%";
+  }
+  function toCanvas(e){
+    const r = out.getBoundingClientRect();
+    const sx = out.width / r.width, sy = out.height / r.height;
+    return {x:((e.clientX-r.left)*sx - panX)/zoom, y:((e.clientY-r.top)*sy - panY)/zoom};
+  }
+  function dab(x,y){
+    const g = ctxs[layer];
+    const r = Math.max(0.5, size/2);
+    if (tool==="smudge"){
+      const sx = Math.max(0, Math.floor(x-r)), sy = Math.max(0, Math.floor(y-r));
+      const w = Math.min(W-sx, Math.ceil(r*2)), h = Math.min(H-sy, Math.ceil(r*2));
+      if (w<1 || h<1) return;
+      const data = g.getImageData(sx, sy, w, h);
+      let rr=0, gg=0, bb=0, aa=0, n=0;
+      for (let i=0;i<data.data.length;i+=16){
+        const a = data.data[i+3];
+        if (!a) continue;
+        rr += data.data[i]; gg += data.data[i+1]; bb += data.data[i+2]; aa += a; n++;
+      }
+      if (!n) return;
+      g.save();
+      g.globalAlpha = opacity;
+      g.fillStyle = `rgba(${rr/n|0},${gg/n|0},${bb/n|0},${(aa/n)/255})`;
+      g.beginPath(); g.arc(x,y,r*0.55,0,Math.PI*2); g.fill();
+      g.restore();
+      return;
+    }
+    const grad = g.createRadialGradient(x,y,r*hardness,x,y,r);
+    if (tool==="eraser"){
+      g.save();
+      g.globalCompositeOperation = "destination-out";
+      grad.addColorStop(0, `rgba(0,0,0,${opacity})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+      g.restore();
+      return;
+    }
+    const rgb = hexToRgb(color);
+    grad.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},${opacity})`);
+    grad.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+  }
+  function stroke(a,b){
+    const dx = b.x-a.x, dy = b.y-a.y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy) / Math.max(1, size*0.25)));
+    for (let i=1;i<=steps;i++) dab(a.x + dx*i/steps, a.y + dy*i/steps);
+  }
+  function snapshot(){
+    const stack = undo[layer];
+    stack.push(ctxs[layer].getImageData(0,0,W,H));
+    if (stack.length>20) stack.shift();
+  }
+  function sample(p){
+    if (p.x<0 || p.y<0 || p.x>=W || p.y>=H) return;
+    const px = p.x|0, py = p.y|0;
+    let r=255, g=255, b=255, a=255;
+    for (let i=0;i<layers.length;i++){
+      const d = ctxs[i].getImageData(px, py, 1, 1).data;
+      if (!d[3]) continue;
+      const t = d[3]/255;
+      r = d[0]*t + r*(1-t);
+      g = d[1]*t + g*(1-t);
+      b = d[2]*t + b*(1-t);
+    }
+    color = rgbToHex(r|0, g|0, b|0);
+    $("paintSwatch").style.background = color;
+    sat = 0;
+  }
+  const wheel = $("paintWheel");
+  const wg = wheel.getContext("2d");
+  const img = wg.createImageData(wheel.width, wheel.height);
+  const cx = wheel.width/2, cy = wheel.height/2, rad = cx-2;
+  for (let y=0;y<wheel.height;y++){
+    for (let x=0;x<wheel.width;x++){
+      const dx = x-cx, dy = y-cy, dist = Math.hypot(dx,dy);
+      const i = (y*wheel.width+x)*4;
+      if (dist>rad){ img.data[i+3]=0; continue; }
+      const rgb = hsvToRgb((Math.atan2(dy,dx)/(Math.PI*2)+1)%1, dist/rad, 1);
+      img.data[i]=rgb.r; img.data[i+1]=rgb.g; img.data[i+2]=rgb.b; img.data[i+3]=255;
+    }
+  }
+  wg.putImageData(img,0,0);
+  function pickWheel(e){
+    const r = wheel.getBoundingClientRect();
+    const x = (e.clientX-r.left) * wheel.width / r.width;
+    const y = (e.clientY-r.top) * wheel.height / r.height;
+    const dx = x-cx, dy = y-cy, dist = Math.hypot(dx,dy);
+    if (dist>rad) return;
+    hue = (Math.atan2(dy,dx)/(Math.PI*2)+1)%1;
+    sat = dist/rad;
+    paintColor();
+  }
+  wheel.addEventListener("pointerdown", e=>{ wheel.setPointerCapture(e.pointerId); pickWheel(e); });
+  wheel.addEventListener("pointermove", e=>{ if (e.buttons) pickWheel(e); });
+  $("paintColors").innerHTML = ["#111111","#FFFFFF","#E74C3C","#F1C40F","#3498DB"].map(c=>
+    `<button type="button" data-swatch="${c}" style="background:${c};width:22px;height:22px;border:1px solid #666"></button>`).join("");
+  $("paintColors").onclick = e=>{
+    const sw = e.target.dataset.swatch;
+    if (!sw) return;
+    color = sw;
+    sat = 0;
+    $("paintSwatch").style.background = color;
+  };
+  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick = ()=>{
+    tool = b.dataset.tool;
+    document.querySelectorAll("[data-tool]").forEach(x=>x.classList.toggle("on", x===b));
+  });
+  $("paintSize").oninput = ()=>{ size = +$("paintSize").value; };
+  $("paintOpacity").oninput = ()=>{ opacity = +$("paintOpacity").value/100; };
+  $("paintHard").oninput = ()=>{ hardness = +$("paintHard").value/100; };
+  $("paintValue").oninput = ()=>{ val = +$("paintValue").value/100; paintColor(); };
+  document.querySelectorAll("[name=paintLayer]").forEach(b=>b.onchange = ()=>{ layer = +b.value; });
+  $("paintReset").onclick = ()=>{ zoom=1; panX=24; panY=16; paintComposite(); };
+  $("paintUndo").onclick = ()=>{
+    const snap = undo[layer].pop();
+    if (!snap) return;
+    ctxs[layer].putImageData(snap,0,0);
+    paintComposite();
+  };
+  $("paintClear").onclick = ()=>{
+    snapshot();
+    ctxs[layer].clearRect(0,0,W,H);
+    paintComposite();
+  };
+  $("paintSave").onclick = ()=>{
+    const file = document.createElement("canvas");
+    file.width = W; file.height = H;
+    const g = file.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0,0,W,H);
+    layers.forEach(c=>g.drawImage(c,0,0));
+    const a = document.createElement("a");
+    a.href = file.toDataURL("image/png");
+    a.download = "DuoPaint.png";
+    a.click();
+  };
+  out.addEventListener("pointerdown", e=>{
+    const p = toCanvas(e);
+    if (e.button===2){ sample(p); return; }
+    if (e.button===1 || space){ panning = true; last = {x:e.clientX, y:e.clientY}; out.setPointerCapture(e.pointerId); return; }
+    if (e.button!==0) return;
+    snapshot();
+    drawing = true;
+    last = p;
+    dab(p.x, p.y);
+    paintComposite();
+    out.setPointerCapture(e.pointerId);
+  });
+  out.addEventListener("pointermove", e=>{
+    if (panning && last){
+      const r = out.getBoundingClientRect();
+      panX += (e.clientX-last.x) * out.width / r.width;
+      panY += (e.clientY-last.y) * out.height / r.height;
+      last = {x:e.clientX, y:e.clientY};
+      paintComposite();
+      return;
+    }
+    if (!drawing || !last) return;
+    const p = toCanvas(e);
+    stroke(last, p);
+    last = p;
+    paintComposite();
+  });
+  out.addEventListener("pointerup", ()=>{ drawing=false; panning=false; last=null; });
+  out.addEventListener("pointercancel", ()=>{ drawing=false; panning=false; last=null; });
+  out.addEventListener("contextmenu", e=>e.preventDefault());
+  out.addEventListener("wheel", e=>{
+    e.preventDefault();
+    const before = toCanvas(e);
+    zoom = Math.min(8, Math.max(0.25, zoom * (e.deltaY<0 ? 1.1 : 1/1.1)));
+    const r = out.getBoundingClientRect();
+    const sx = out.width / r.width, sy = out.height / r.height;
+    panX = (e.clientX-r.left)*sx - before.x*zoom;
+    panY = (e.clientY-r.top)*sy - before.y*zoom;
+    paintComposite();
+  }, {passive:false});
+  window.addEventListener("keydown", e=>{
+    if (scratchView!=="paint" || e.target.matches("input,textarea")) return;
+    if (e.code==="Space"){ space = true; e.preventDefault(); }
+    if (e.ctrlKey && e.key.toLowerCase()==="z"){ e.preventDefault(); $("paintUndo").click(); }
+  });
+  window.addEventListener("keyup", e=>{ if (e.code==="Space") space = false; });
+  window.addEventListener("resize", fitPaint);
+  fitPaint();
+  bootPaint = fitPaint;
+}
+
+const FORGET_PREFIX = {hello:["Hello","hi","hey"], goodbye:["Niters","Byes","Seeya"]};
+const FORGET_TAIL = {hello:"blu9Hii", goodbye:"blu9Byee"};
+const FORGET_COLS = [["green","Green - Arrivals"],["blue","Blue - Greeted"],["pink","Magenta - Parted"],["grey","Grey - Unknowns"]];
+let fplat = "twitch";
+let fmode = "hello";
+let forgetArmed = false;
+const forgetUndo = [];
+const forgetSaved = {twitch:{hello:new Set(), goodbye:new Set()}, youtube:{hello:new Set(), goodbye:new Set()}};
+const forgetPeople = {twitch:new Map(), youtube:new Map()};
+const forgetPeak = {twitch:{}, youtube:{}};
+function forgetSkip(m){
+  return !m.user || ["DONATION","TTS","OFFLINE","LIVE"].includes(m.badge)
+    || m.user.toLowerCase()===$("meName").value.trim().toLowerCase();
+}
+function forgetLoad(){
+  ["twitch","youtube"].forEach(platform=>{
+    const people = forgetPeople[platform];
+    const saved = forgetSaved[platform];
+    people.clear();
+    forgetPeak[platform] = {};
+    saved.hello.forEach(name=>people.set(name, saved.goodbye.has(name) ? "pink" : "blue"));
+    saved.goodbye.forEach(name=>people.set(name, "pink"));
+    messages.filter(m=>m.platform===platform && !forgetSkip(m)).forEach(m=>{
+      if (!people.has(m.user)) people.set(m.user, "green");
+    });
+  });
+}
+function forgetFind(platform, name){
+  const key = name.toLowerCase();
+  return [...forgetPeople[platform].keys()].find(item=>item.toLowerCase()===key);
+}
+function forgetNicks(text){
+  const found = [];
+  (text.match(/@[0-9A-Za-z_]+/g)||[]).forEach(token=>{
+    const name = token.slice(1);
+    if (!found.some(item=>item.toLowerCase()===name.toLowerCase())) found.push(name);
+  });
+  return found;
+}
+function paintForget(){
+  document.querySelectorAll("[data-fplat]").forEach(b=>b.classList.toggle("on", b.dataset.fplat===fplat));
+  document.querySelectorAll("[data-fmode]").forEach(b=>b.classList.toggle("on", b.dataset.fmode===fmode));
+  $("forgetPrefix").innerHTML = FORGET_PREFIX[fmode].map(word=>`<option>${word}</option>`).join("");
+  $("forgetCopy").classList.toggle("armed", forgetArmed);
+  const people = forgetPeople[fplat];
+  const peak = forgetPeak[fplat];
+  const icon = fplat==="twitch" ? "../twitchIcon.png" : "../youtubeIcon.png";
+  $("forgetCols").innerHTML = FORGET_COLS.map(([state,label])=>{
+    const names = [...people].filter(([,s])=>s===state).map(([name])=>name);
+    peak[state] = Math.max(peak[state]||0, names.length);
+    const chips = names.map(name=>`<button type="button" class="chip ${state}" data-chip="${esc(name)}"><img alt="" src="${icon}"/>${esc(name)}</button>`).join("");
+    return `<div><h4>${label} ${names.length}/${peak[state]}</h4>${chips}</div>`;
+  }).join("");
+  const saved = forgetSaved[fplat];
+  $("forgetStats").textContent = `Chatters ${people.size}   Hellos ${saved.hello.size}   Goodbyes ${saved.goodbye.size}`;
+}
+function forgetAppend(token){
+  const line = $("forgetLine");
+  line.value = line.value.trim() ? `${line.value.trim()} ${token}` : token;
+}
+document.querySelectorAll("[data-fplat]").forEach(b=>b.onclick = ()=>{ fplat = b.dataset.fplat; paintForget(); });
+document.querySelectorAll("[data-fmode]").forEach(b=>b.onclick = ()=>{ fmode = b.dataset.fmode; forgetArmed = false; paintForget(); });
+$("forgetBuild").onclick = ()=>{
+  forgetUndo.push($("forgetLine").value);
+  const want = fmode==="hello" ? "green" : "blue";
+  const names = [...forgetPeople[fplat]].filter(([,s])=>s===want).map(([name])=>"@"+name);
+  if (!names.length){
+    setStatus(fmode==="hello" ? "Nobody is green right now." : "Nobody is blue right now.");
+    return;
+  }
+  $("forgetLine").value = `${$("forgetPrefix").value} ${names.join(" ")} ${FORGET_TAIL[fmode]}`;
+  forgetArmed = true;
+  paintForget();
+  setStatus("Copy is green. Click it to copy the line and save those names.");
+};
+$("forgetCopy").onclick = ()=>{
+  const text = $("forgetLine").value;
+  if (!text.trim()){ setStatus("The ForgetMeNot line is empty."); return; }
+  navigator.clipboard?.writeText(text).catch(()=>{});
+  forgetArmed = false;
+  const names = forgetNicks(text);
+  names.forEach(raw=>{
+    const platform = forgetFind(fplat, raw) ? fplat : forgetFind(fplat==="twitch"?"youtube":"twitch", raw) ? (fplat==="twitch"?"youtube":"twitch") : fplat;
+    const name = forgetFind(platform, raw) || raw;
+    const saved = forgetSaved[platform];
+    if (fmode==="hello"){ saved.hello.add(name); saved.goodbye.delete(name); forgetPeople[platform].set(name, "blue"); }
+    else { saved.goodbye.add(name); forgetPeople[platform].set(name, "pink"); }
+  });
+  paintForget();
+  setStatus(names.length
+    ? `Copied. ${names.length} ${fmode} names saved for this session.`
+    : "Copied. That line has no @names to save.");
+};
+$("forgetUndo").onclick = ()=>{ if (forgetUndo.length) $("forgetLine").value = forgetUndo.pop(); };
+$("forgetClear").onclick = ()=>{ $("forgetLine").value = ""; forgetArmed = false; paintForget(); };
+$("forgetDiamond").onclick = ()=> $("forgetButtons").classList.toggle("open");
+$("forgetButtonsClose").onclick = ()=> $("forgetButtons").classList.remove("open");
+document.querySelectorAll("[data-forget-insert]").forEach(b=> b.onclick = ()=> forgetAppend(b.dataset.forgetInsert));
+$("forgetRestart").onclick = ()=>{
+  forgetLoad();
+  forgetArmed = false;
+  paintForget();
+  setStatus("BluberryJam restarted. Blue and magenta came back from session.json. Only names missing from it are green.");
+};
+$("forgetCols").addEventListener("click", e=>{
+  const chip = e.target.closest("[data-chip]");
+  if (chip) forgetAppend("@"+chip.dataset.chip);
+});
+$("forgetCols").addEventListener("contextmenu", e=>{
+  const chip = e.target.closest("[data-chip]");
+  if (!chip) return;
+  e.preventDefault();
+  forgetAppend("@"+chip.dataset.chip);
+});
+$("forgetToggle").onchange = ()=>{
+  const on = $("forgetToggle").checked;
+  document.querySelector("#tabs button[data-tab='forget']").style.display = on ? "" : "none";
+  applyTabLook();
+  setStatus(on ? "The 'ForgetMeNot' tab is on." : "The 'ForgetMeNot' tab is off.");
+};
+$("clearRows").onclick = ()=>setStatus("In the app, Clear counts the 'Twitch' and 'YouTube' rows again. Numbers start at the first line today. The practice logs stay as they are.");
+$("desktop").onclick = ()=>{
+  const on = $("desktop").classList.toggle("on");
+  setStatus(on ? "The open panels sit on the theme color." : "BluberryJam is back.");
+};
+$("lastChat").addEventListener("keydown", e=>{
+  if (e.key!=="Enter") return;
+  const name = $("lastChat").value.trim().replace(/^@/,"").toLowerCase();
+  const box = $("lastChatResult");
+  const last = name && [...messages].reverse().find(m=>m.user && m.user.toLowerCase()===name);
+  box.style.display = "block";
+  box.innerHTML = last
+    ? `<strong>${esc(last.user)} · ${last.time}</strong> ${esc(last.text)} <button type="button" id="lastChatClose" class="tiny">Close</button>`
+    : `${name?"Nobody by that name has spoken.":"Type a nickname, then press Enter."} <button type="button" id="lastChatClose" class="tiny">Close</button>`;
+  $("lastChatClose").onclick = ()=>{ box.style.display = "none"; };
+});
+forgetLoad();
+show("all");
+</script>
+</body>
+</html>

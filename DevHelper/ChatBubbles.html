@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>BluberryJam chat bubbles</title>
+<style>
+:root{--bg:#0b1020;--panel:#151b2e;--ink:#e8eefc;--muted:#9aa6c2;--line:#2a3554;--accent:#7aa2ff;--accent-2:#5eead4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 15% -10%,#1a2450 0%,var(--bg) 55%);color:var(--ink);font-family:Segoe UI,system-ui,sans-serif}
+body{display:grid;grid-template-rows:auto auto 1fr auto;min-height:100%}
+header,footer{padding:14px 20px}
+header h1{margin:0 0 4px;font-size:1.25rem;font-weight:650}
+header p,footer{margin:0;color:var(--muted);font-size:.92rem;line-height:1.45}
+.setup{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;padding:0 16px 12px}
+@media(max-width:900px){.setup{grid-template-columns:1fr}}
+.card{background:color-mix(in srgb,var(--panel) 92%,black);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card h2{margin:0;font-size:.86rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+textarea{width:100%;min-height:90px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;background:#0c1222;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{background:#222b44;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:#2b4b9a;border-color:#3d63c4}
+button.on{background:#2b4b9a;color:#fff}
+.stage{position:relative;margin:0 16px 12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0a0e1a;min-height:0}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.dragging{cursor:grabbing}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 12px;background:color-mix(in srgb,var(--panel) 88%,black);border-bottom:1px solid var(--line)}
+.controls label{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--muted)}
+input[type=range]{width:220px;accent-color:var(--accent)}
+.stat{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--accent-2);font-size:.86rem}
+.hint{position:absolute;right:12px;bottom:10px;color:#7d89a8;font-size:.75rem;pointer-events:none}
+.err{color:#ff9aa2;font-size:.85rem;min-height:1.1em}
+#read{position:absolute;left:12px;bottom:12px;display:none;max-width:min(560px,70vw);background:#10182c;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.82rem;line-height:1.4}
+#read img{height:14px;width:14px;vertical-align:middle;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>BluberryJam chat bubbles</h1>
+<p>A picture of a saved log. Choose a file, and this page packs that stretch once. It does not follow live chat.</p>
+</header>
+<section class="setup">
+<div class="card">
+<h2>Log</h2>
+<div class="row" id="rooms">
+<button type="button" data-room="all" class="on">All</button>
+<button type="button" data-room="twitch">Twitch</button>
+<button type="button" data-room="youtube">YouTube</button>
+</div>
+<div class="row">
+<button type="button" id="pick" title="Starts in Documents\BluberryJam\Logs">Choose File</button>
+<input id="file" type="file" accept=".log,.txt" hidden/>
+<button id="sample">Load sample</button>
+<button id="build" class="primary">Build</button>
+<button id="resetView">Reset view</button>
+</div>
+<div class="err" id="err"></div>
+</div>
+<div class="card">
+<h2>Lines</h2>
+<textarea id="log" placeholder="[11:49] twitch UnicronHound: hello chat"></textarea>
+</div>
+</section>
+<div class="stage">
+<div class="controls">
+<label>window <span id="winLabel">1–0</span> of <span id="totalLabel">0</span>
+<input id="startSlider" type="range" min="0" max="0" value="0"/></label>
+<div class="stat" id="stat">Load a log</div>
+</div>
+<canvas id="cv"></canvas>
+<div class="hint">Left click reads a line. Middle or right drag pans. Wheel zooms. A short line is a small circle.</div>
+<div id="read"></div>
+</div>
+<footer>Open BluberryJam-date.txt or BluberryJam-date.log from Documents\BluberryJam\Logs. The slider moves through the file. Each open packs the circles in view, and a long stretch can take a moment.</footer>
+<script>
+const WINDOW = 200;
+const SAMPLE = `[11:49] twitch UnicronHound: taters again? what is taters
+[11:50] twitch AngelBrace: taters are potatoes
+[11:50] youtube @KiraAuroraxo: hello taters
+[11:51] twitch AngelBrace: the potato argument continues
+[11:52] youtube @faemellont: more taters please
+[11:53] twitch Paul_p51mustang: I brought potatoes
+`;
+const EPS = 1e-7;
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+const startSlider = document.getElementById("startSlider");
+const statEl = document.getElementById("stat");
+const errEl = document.getElementById("err");
+const readEl = document.getElementById("read");
+let room = "all";
+let lines = [];
+let packed = [];
+let picked = -1;
+let cam = {x: 0, y: 0, scale: 1};
+let dragging = false;
+let lastPtr = null;
+let packToken = 0;
+
+function plainFromJson(obj) {
+  const parts = Array.isArray(obj.Parts) ? obj.Parts : [];
+  let body = "";
+  if (parts.length) body = parts.map(part => part.Type === "emote" ? (part.Alt || part.Content || "") : (part.Content || "")).join("");
+  else body = obj.Text || "";
+  return body;
+}
+function escHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function readLine(c) {
+  const icon = c.platform === "youtube" ? "youtubeIcon.png" : c.platform === "twitch" ? "twitchIcon.png" : "";
+  const text = escHtml(c.display);
+  return icon ? `<img src="${icon}" alt=""/>${text}` : text;
+}
+function parseLine(raw) {
+  const line = raw.trim();
+  if (!line) return null;
+  if (line.startsWith("{")) {
+    try {
+      const obj = JSON.parse(line);
+      if (!obj || !obj.User) return null;
+      const text = plainFromJson(obj);
+      return {platform: String(obj.Platform || "").toLowerCase(), user: String(obj.User), time: String(obj.Time || ""), text, display: `[${obj.Time || ""}] ${obj.Platform || ""} ${obj.User || ""}: ${text}`};
+    } catch { return null; }
+  }
+  const match = line.match(/^\[([^\]]+)\]\s+(twitch|youtube)\s+(.+?):\s?(.*)$/i);
+  if (!match) return null;
+  return {platform: match[2].toLowerCase(), user: match[3].trim(), time: match[1], text: match[4], display: line};
+}
+function radiusFor(text) {
+  const len = Math.max(1, String(text || "").length);
+  return Math.max(16, Math.min(78, 12 + Math.sqrt(len) * 5));
+}
+function intersections(c1, r1, c2, r2) {
+  const dx = c2.x - c1.x, dy = c2.y - c1.y, d = Math.hypot(dx, dy);
+  if (d === 0 || d > r1 + r2 + 1e-8 || d < Math.abs(r1 - r2) - 1e-8) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h2 = r1 * r1 - a * a;
+  if (h2 < -1e-8) return [];
+  const h = Math.sqrt(Math.max(0, h2)), mx = c1.x + a * dx / d, my = c1.y + a * dy / d, px = -dy / d * h, py = dx / d * h;
+  return [{x: mx + px, y: my + py}, {x: mx - px, y: my - py}];
+}
+function overlapsAny(p, r, circles) {
+  for (const e of circles) if (Math.hypot(p.x - e.x, p.y - e.y) + EPS < e.r + r) return true;
+  return false;
+}
+function placeOne(circles, item) {
+  const copy = {...item};
+  if (!circles.length) return {x: 0, y: 0, ...copy};
+  if (circles.length === 1) return {x: circles[0].r + item.r, y: 0, ...copy};
+  const r = item.r, last = circles[circles.length - 1], prev = circles[circles.length - 2];
+  const vx = last.x - prev.x, vy = last.y - prev.y, candidates = [];
+  const consider = (p, preferCCW) => {
+    if (overlapsAny(p, r, circles)) return;
+    const wx = p.x - last.x, wy = p.y - last.y, cross = vx * wy - vy * wx;
+    if (preferCCW && cross <= 0) return;
+    let dang = Math.atan2(wy, wx) - Math.atan2(vy, vx);
+    while (dang <= -Math.PI) dang += Math.PI * 2;
+    while (dang > Math.PI) dang -= Math.PI * 2;
+    candidates.push({dang, dist0: Math.hypot(p.x, p.y), p});
+  };
+  for (let pass = 0; pass < 2 && !candidates.length; pass++) {
+    for (let j = 0; j < circles.length - 1; j++) {
+      const c = circles[j];
+      for (const p of intersections({x: last.x, y: last.y}, last.r + r, {x: c.x, y: c.y}, c.r + r)) consider(p, pass === 0);
+    }
+  }
+  let placed = {x: last.x + last.r + r, y: last.y};
+  if (candidates.length) {
+    candidates.sort((a, b) => a.dang - b.dang || a.dist0 - b.dist0);
+    placed = candidates[0].p;
+  } else {
+    for (let step = 0; step < 36; step++) {
+      const angle = step * Math.PI / 18;
+      const point = {x: last.x + Math.cos(angle) * (last.r + r), y: last.y + Math.sin(angle) * (last.r + r)};
+      if (!overlapsAny(point, r, circles)) { placed = point; break; }
+    }
+  }
+  return {x: placed.x, y: placed.y, ...copy};
+}
+function collect(text) {
+  const found = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const parsed = parseLine(raw);
+    if (!parsed) continue;
+    if (room !== "all" && parsed.platform !== room) continue;
+    parsed.r = radiusFor(parsed.text);
+    found.push(parsed);
+  }
+  return found;
+}
+function boundsFor(list) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of list) {
+    minX = Math.min(minX, c.x - c.r); minY = Math.min(minY, c.y - c.r);
+    maxX = Math.max(maxX, c.x + c.r); maxY = Math.max(maxY, c.y + c.r);
+  }
+  return Number.isFinite(minX) ? {minX, minY, maxX, maxY} : {minX: -1, minY: -1, maxX: 1, maxY: 1};
+}
+function fitView() {
+  const b = boundsFor(packed), pad = 18;
+  const w = canvas.clientWidth || 800, h = Math.max(320, (canvas.parentElement.clientHeight || 600) - 52);
+  const bw = b.maxX - b.minX || 1, bh = b.maxY - b.minY || 1;
+  cam.scale = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
+  cam.x = (w - (b.minX + b.maxX) * cam.scale) / 2;
+  cam.y = (h - (b.minY + b.maxY) * cam.scale) / 2;
+}
+function viewRect() {
+  const w = canvas.clientWidth || 800, h = canvas.clientHeight || 600, s = cam.scale || 1, pad = 12 / s;
+  return {left: (0 - cam.x) / s - pad, top: (0 - cam.y) / s - pad, right: (w - cam.x) / s + pad, bottom: (h - cam.y) / s + pad};
+}
+function onScreen(c, view) {
+  return c.x + c.r >= view.left && c.x - c.r <= view.right && c.y + c.r >= view.top && c.y - c.r <= view.bottom;
+}
+function wrap(text, maxChars) {
+  const words = String(text || "").split(/\s+/);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? line + " " + word : word;
+    if (next.length > maxChars && line) { lines.push(line); line = word; }
+    else line = next;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 5);
+}
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#070b16";
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(cam.x, cam.y);
+  ctx.scale(cam.scale, cam.scale);
+  const view = viewRect();
+  packed.forEach((c, i) => {
+    if (!onScreen(c, view)) return;
+    const t = packed.length <= 1 ? 0 : i / (packed.length - 1);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.fillStyle = i === picked ? "#e8a23a" : `hsl(${210 + t * 80} 62% ${42 + t * 16}%)`;
+    ctx.globalAlpha = .92;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = (i === picked ? 3 : 1) / cam.scale;
+    ctx.strokeStyle = i === picked ? "#ffe0a8" : "rgba(8,12,24,.55)";
+    ctx.stroke();
+    if (c.r * cam.scale < 14) return;
+    const lines = [c.user, ...wrap(c.text, Math.max(8, Math.floor(c.r / 4)))];
+    const size = Math.max(7 / cam.scale, Math.min(c.r * .28, 16 / cam.scale));
+    ctx.fillStyle = "#0b1020";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${size}px system-ui,sans-serif`;
+    const step = size * 1.15;
+    let y = c.y - step * (lines.length - 1) / 2;
+    for (const line of lines) { ctx.fillText(line, c.x, y); y += step; }
+  });
+  ctx.restore();
+}
+function resize() {
+  const parent = canvas.parentElement, w = parent.clientWidth, h = Math.max(380, parent.clientHeight - 52);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+function showWindow(start) {
+  const total = lines.length;
+  const maxStart = Math.max(0, total - WINDOW);
+  start = Math.max(0, Math.min(maxStart, start));
+  const slice = lines.slice(start, start + WINDOW);
+  startSlider.max = String(maxStart);
+  startSlider.value = String(start);
+  const end = slice.length ? start + slice.length : 0;
+  document.getElementById("winLabel").textContent = slice.length ? `${start + 1}–${end}` : "0–0";
+  document.getElementById("totalLabel").textContent = String(total);
+  return slice;
+}
+function packAsync(slice, token) {
+  const circles = [];
+  let i = 0;
+  const step = () => {
+    if (token !== packToken) return;
+    const end = Math.min(slice.length, i + 8);
+    for (; i < end; i++) circles.push(placeOne(circles, slice[i]));
+    statEl.textContent = `Packing ${i} of ${slice.length}…`;
+    if (i < slice.length) requestAnimationFrame(step);
+    else {
+      packed = circles;
+      picked = -1;
+      readEl.style.display = "none";
+      statEl.textContent = slice.length ? `${slice.length} circles` : "No chat lines.";
+      fitView();
+      draw();
+    }
+  };
+  requestAnimationFrame(step);
+}
+function rebuild(start) {
+  errEl.textContent = "";
+  lines = collect(document.getElementById("log").value);
+  if (!document.getElementById("log").value.trim()) { errEl.textContent = "Paste a log, or choose a BluberryJam file."; packed = []; draw(); return; }
+  const slice = showWindow(start ?? Math.max(0, lines.length - WINDOW));
+  packToken += 1;
+  if (!slice.length) { packed = []; statEl.textContent = "No chat lines."; draw(); if (lines.length === 0) errEl.textContent = "No chat lines in this view."; return; }
+  packAsync(slice, packToken);
+}
+function hit(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left - cam.x) / cam.scale;
+  const y = (event.clientY - rect.top - cam.y) / cam.scale;
+  for (let i = packed.length - 1; i >= 0; i--) {
+    const c = packed[i];
+    if (Math.hypot(x - c.x, y - c.y) <= c.r) return i;
+  }
+  return -1;
+}
+
+document.getElementById("rooms").onclick = event => {
+  const button = event.target.closest("[data-room]");
+  if (!button) return;
+  room = button.dataset.room;
+  document.querySelectorAll("#rooms button").forEach(item => item.classList.toggle("on", item === button));
+};
+document.getElementById("build").onclick = () => rebuild();
+document.getElementById("sample").onclick = () => { document.getElementById("log").value = SAMPLE; rebuild(); };
+document.getElementById("pick").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = async event => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  document.getElementById("log").value = await file.text();
+  statEl.textContent = file.name;
+  rebuild();
+};
+document.getElementById("resetView").onclick = () => { fitView(); draw(); };
+startSlider.oninput = () => rebuild(+startSlider.value);
+canvas.addEventListener("wheel", event => {
+  event.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const px = event.clientX - rect.left, py = event.clientY - rect.top;
+  const next = cam.scale * (event.deltaY < 0 ? 1.12 : 1 / 1.12);
+  const scale = Math.max(0.02, Math.min(8, next));
+  cam.x = px - (px - cam.x) * (scale / cam.scale);
+  cam.y = py - (py - cam.y) * (scale / cam.scale);
+  cam.scale = scale;
+  draw();
+}, {passive: false});
+canvas.addEventListener("pointerdown", event => {
+  if (event.button === 0) {
+    picked = hit(event);
+    readEl.style.display = picked >= 0 ? "block" : "none";
+    if (picked >= 0) readEl.innerHTML = readLine(packed[picked]);
+    draw();
+    return;
+  }
+  dragging = true;
+  lastPtr = {x: event.clientX, y: event.clientY};
+  canvas.classList.add("dragging");
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", event => {
+  if (!dragging || !lastPtr) return;
+  cam.x += event.clientX - lastPtr.x;
+  cam.y += event.clientY - lastPtr.y;
+  lastPtr = {x: event.clientX, y: event.clientY};
+  draw();
+});
+canvas.addEventListener("pointerup", () => { dragging = false; lastPtr = null; canvas.classList.remove("dragging"); });
+window.addEventListener("resize", resize);
+resize();
+</script>
+</body>
+</html>

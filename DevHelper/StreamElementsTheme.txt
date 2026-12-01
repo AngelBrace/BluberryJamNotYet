@@ -1,0 +1,40 @@
+The default StreamElements color spectrum bridges high-contrast dark-mode dashboard backgrounds with sharp, vibrant, neon-adjacent accents designed to pop on a live video stream.
+
+Spectrum Role	Visual representation	Hex Code	Purpose in StreamElements UI & Assets
+Primary Accent	🔵🔵🔵🔵🔵🔵	#0000EE	Core brand color, logos, call-to-actions, and link elements.
+Live Alert Cyan	🧊🧊🧊🧊🧊🧊	#00F5FF	Used frequently in default tech overlays and dynamic alert glows.
+Twitch / SE Hybrid	💜💜💜💜💜💜	#7C4DFF	The bridge violet shade popular in multi-platform chat integrations.
+System Success	🟢🟢🟢🟢🟢🟢	#14A71D	"Live" indicators, completed milestone goals, and active widgets.
+System Alert / Error	🔴🔴🔴🔴🔴🔴	#D23636	Test alert triggers, cancellation markers, and system error fields.
+Off-White UI Text	⚪⚪⚪⚪⚪⚪	#F7F7FF	High-contrast secondary background and heavy dashboard typography.
+Dashboard Primary	⬛⬛⬛⬛⬛⬛	#131315	The default deep slate charcoal canvas color for custom overlays.
+Canvas Contrast	🕳️🕳️🕳️🕳️🕳️🕳	#0B0F1A	Deepest pitch-black framing used to anchor bright widget graphics.
+
+***
+
+using System.Drawing;
+
+namespace StreamElementsTheme
+{
+    /// <summary>
+    /// Provides the official StreamElements color palette for Windows native applications (WPF, WinForms, or WinUI).
+    /// </summary>
+    public static class SePalette
+    {
+        // Core Brand Colors
+        public static readonly Color Blue           = Color.FromArgb(0x00, 0x00, 0xEE); // #0000EE - Primary Accent
+        public static readonly Color LiveCyan       = Color.FromArgb(0x00, 0xF5, 0xFF); // #00F5FF - Alert Glow
+        public static readonly Color HybridViolet   = Color.FromArgb(0x7C, 0x4D, 0xFF); // #7C4DFF - Chat Bridge
+
+        // Functional / System States
+        public static readonly Color SuccessGreen   = Color.FromArgb(0x14, 0xA7, 0x1D); // #14A71D - Active States
+        public static readonly Color RevenueMint    = Color.FromArgb(0x00, 0xE6, 0x76); // #00E676 - Tipping Feed
+        public static readonly Color ErrorRed       = Color.FromArgb(0xD2, 0x36, 0x36); // #D23636 - System Alerts
+        public static readonly Color SponsorGold    = Color.FromArgb(0xFF, 0xD7, 0x00); // #FFD700 - Partnerships
+
+        // UI Surfaces & Neutrals
+        public static readonly Color TextWhite      = Color.FromArgb(0xF7, 0xF7, 0xFF); // #F7F7FF - High Contrast Text
+        public static readonly Color BgCharcoal     = Color.FromArgb(0x13, 0x13, 0x15); // #131315 - Dashboard Panel
+        public static readonly Color BgCanvas       = Color.FromArgb(0x0B, 0x0F, 0x1A); // #0B0F1A - Deep Canvas Base
+    }
+}
