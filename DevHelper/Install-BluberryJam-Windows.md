@@ -26,6 +26,17 @@ Give that file to anyone who needs BluberryJam. They double-click it, accept the
 4. Optional: check **Create a desktop shortcut**.
 5. Leave **Launch BluberryJam** checked at the end, or start it from the Start menu.
 
+## Sign in to Twitch
+
+You do not copy an OAuth token. BluberryJam asks Twitch for one after you approve a short code.
+
+1. In Setup, paste the Twitch client id. One id works for every copy of BluberryJam. It is not your Twitch password. If you are making it yourself, register an application named BluberryJam at https://dev.twitch.tv/console/apps, set the OAuth Redirect URL to `http://localhost`, and copy the Client ID only. Leave the client secret alone.
+2. Click **EventSub**. This is the chat BluberryJam shows. A code appears and the browser opens https://www.twitch.tv/activate. Sign in as the account you chat as, enter the code, and click Authorize. The status line says EventSub connected as your name.
+3. IRC is optional and is a second login with the same client id. Click **Connect** on Twitch IRC Chat, or in Setup. Enter that code at the same page. Approving EventSub does not approve IRC.
+4. Another try waits 60 seconds. On IRC, clicking Connect while its code is showing cancels that login.
+
+The full notes, including how the phone uses the Windows IRC sign-in, are in the guide at https://angelbrace.github.io/BluberryJam-Guide/.
+
 ## WebView2
 
 Twitch Chat and YouTube Chat need the **Microsoft Edge WebView2 Runtime**. Most Windows 10 and 11 PCs already have it. If chat pages stay blank after install, download and run the Evergreen bootstrapper from Microsoft:

@@ -121,7 +121,18 @@ mark{background:orange;color:#111;border-radius:2px}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:10px}
 .shots.wide{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
 .shots figure{margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#0e0e10}
-.shots a{display:block}
+.shots a{display:block;cursor:pointer}
+#shotView{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:28px 20px;background:rgba(0,0,0,.84)}
+#shotView[hidden]{display:none}
+#shotView figure{margin:0;max-width:min(1200px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
+#shotView img{display:block;max-width:100%;max-height:calc(100vh - 110px);width:auto;height:auto;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#shotView figcaption{color:#fff;font-size:14px}
+#shotView img{cursor:zoom-in}
+#shotBar{position:fixed;top:14px;right:14px;z-index:41;display:flex;gap:8px}
+#shotClose,#shotSize{border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font:600 14px system-ui,sans-serif;cursor:pointer}
+#shotView.full{align-items:flex-start;overflow:auto}
+#shotView.full figure{max-width:none;max-height:none;margin-top:52px}
+#shotView.full img{max-width:none;max-height:none;cursor:zoom-out}
 .shots img{display:block;width:100%;height:auto}
 .shots figcaption{padding:6px 10px;font-size:12px;color:var(--muted);border-top:1px solid var(--border)}
 .browser{margin:0 16px 16px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#101014;flex:1}
@@ -427,29 +438,29 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
         <div class="note"><strong>Setup</strong> remembers the Twitch channel, the YouTube video, and the window size. The color buttons change the window. Chat rows keep their own colors.</div>
         <div class="note"><strong>Demo</strong> is at the top of Setup on Windows. Try the demo restarts BluberryJam with a fake Twitch and YouTube chat that plays on a loop, the same practice rooms as this page. Every tab works. A line you send joins the fake chat and goes nowhere else. Your rooms, logs, and settings are not touched. Leave demo restarts BluberryJam with them.
           <div class="shots wide">
-            <figure><a href="../Graphics/Guide/messages.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/messages.png" alt="All tab in the demo"></a><figcaption>All</figcaption></figure>
-            <figure><a href="../Graphics/Guide/twitch-chat.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/twitch-chat.png" alt="Twitch Chat tab in the demo"></a><figcaption>Twitch Chat</figcaption></figure>
-            <figure><a href="../Graphics/Guide/youtube-chat.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/youtube-chat.png" alt="YouTube Chat tab in the demo"></a><figcaption>YouTube Chat</figcaption></figure>
-            <figure><a href="../Graphics/Guide/highlights.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/highlights.png" alt="Highlights tab in the demo"></a><figcaption>Highlights</figcaption></figure>
-            <figure><a href="../Graphics/Guide/forgetmenot.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/forgetmenot.png" alt="ForgetMeNot tab in the demo"></a><figcaption>ForgetMeNot</figcaption></figure>
+            <figure><a href="../Graphics/Guide/messages.png"><img loading="lazy" src="../Graphics/Guide/messages.png" alt="All tab in the demo"></a><figcaption>All</figcaption></figure>
+            <figure><a href="../Graphics/Guide/twitch-chat.png"><img loading="lazy" src="../Graphics/Guide/twitch-chat.png" alt="Twitch Chat tab in the demo"></a><figcaption>Twitch Chat</figcaption></figure>
+            <figure><a href="../Graphics/Guide/youtube-chat.png"><img loading="lazy" src="../Graphics/Guide/youtube-chat.png" alt="YouTube Chat tab in the demo"></a><figcaption>YouTube Chat</figcaption></figure>
+            <figure><a href="../Graphics/Guide/highlights.png"><img loading="lazy" src="../Graphics/Guide/highlights.png" alt="Highlights tab in the demo"></a><figcaption>Highlights</figcaption></figure>
+            <figure><a href="../Graphics/Guide/forgetmenot.png"><img loading="lazy" src="../Graphics/Guide/forgetmenot.png" alt="ForgetMeNot tab in the demo"></a><figcaption>ForgetMeNot</figcaption></figure>
           </div>
         </div>
         <div class="note">
           <strong>Setup in the Windows app</strong> is shown below, captured from the demo. Click a picture to open it full size. The practice controls further down work on this page.
           <div class="shots">
-            <figure><a href="../Graphics/Guide/setup-demo.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-demo.png" alt="Demo"></a><figcaption>Demo</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-rooms.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-rooms.png" alt="Rooms"></a><figcaption>Rooms</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-twitch-channels.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-twitch-channels.png" alt="Twitch channels"></a><figcaption>Twitch channels</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-youtube-streaming-channel.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-youtube-streaming-channel.png" alt="YouTube streaming channel"></a><figcaption>YouTube streaming channel</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-highlights.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-highlights.png" alt="Highlights and ForgetMeNot"></a><figcaption>Highlights and ForgetMeNot</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-daily-logs.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-daily-logs.png" alt="Daily logs"></a><figcaption>Daily logs</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-past-twitch-chat.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-past-twitch-chat.png" alt="Past Twitch chat"></a><figcaption>Past Twitch chat</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-readability.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-readability.png" alt="Readability"></a><figcaption>Readability</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-message-buttons.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-message-buttons.png" alt="Message buttons"></a><figcaption>Message buttons</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-panel-spacing.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-panel-spacing.png" alt="Panel spacing"></a><figcaption>Panel spacing</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-tab-buttons.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-tab-buttons.png" alt="Tab buttons"></a><figcaption>Tab buttons</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-background.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-background.png" alt="Background"></a><figcaption>Background</figcaption></figure>
-            <figure><a href="../Graphics/Guide/setup-graphics.png" target="_blank"><img loading="lazy" src="../Graphics/Guide/setup-graphics.png" alt="Graphics"></a><figcaption>Graphics</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-demo.png"><img loading="lazy" src="../Graphics/Guide/setup-demo.png" alt="Demo"></a><figcaption>Demo</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-rooms.png"><img loading="lazy" src="../Graphics/Guide/setup-rooms.png" alt="Rooms"></a><figcaption>Rooms</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-twitch-channels.png"><img loading="lazy" src="../Graphics/Guide/setup-twitch-channels.png" alt="Twitch channels"></a><figcaption>Twitch channels</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-youtube-streaming-channel.png"><img loading="lazy" src="../Graphics/Guide/setup-youtube-streaming-channel.png" alt="YouTube streaming channel"></a><figcaption>YouTube streaming channel</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-highlights.png"><img loading="lazy" src="../Graphics/Guide/setup-highlights.png" alt="Highlights and ForgetMeNot"></a><figcaption>Highlights and ForgetMeNot</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-daily-logs.png"><img loading="lazy" src="../Graphics/Guide/setup-daily-logs.png" alt="Daily logs"></a><figcaption>Daily logs</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-past-twitch-chat.png"><img loading="lazy" src="../Graphics/Guide/setup-past-twitch-chat.png" alt="Past Twitch chat"></a><figcaption>Past Twitch chat</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-readability.png"><img loading="lazy" src="../Graphics/Guide/setup-readability.png" alt="Readability"></a><figcaption>Readability</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-message-buttons.png"><img loading="lazy" src="../Graphics/Guide/setup-message-buttons.png" alt="Message buttons"></a><figcaption>Message buttons</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-panel-spacing.png"><img loading="lazy" src="../Graphics/Guide/setup-panel-spacing.png" alt="Panel spacing"></a><figcaption>Panel spacing</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-tab-buttons.png"><img loading="lazy" src="../Graphics/Guide/setup-tab-buttons.png" alt="Tab buttons"></a><figcaption>Tab buttons</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-background.png"><img loading="lazy" src="../Graphics/Guide/setup-background.png" alt="Background"></a><figcaption>Background</figcaption></figure>
+            <figure><a href="../Graphics/Guide/setup-graphics.png"><img loading="lazy" src="../Graphics/Guide/setup-graphics.png" alt="Graphics"></a><figcaption>Graphics</figcaption></figure>
           </div>
         </div>
         <div class="note">
@@ -522,7 +533,17 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
             <p>BluberryJam reads Twitch and YouTube live chat together. Twitch chat arrives through EventSub. At startup the splash reads the Twitch page once, off-screen, and adds lines missing from today's log. YouTube chat asks for new lines on YouTube’s own timer. The video stays on Twitch. The YouTube page opens for the web view and for sending. IRC is optional. This is an interactive mock of the app. Click a top button, or swipe that row, to change screens. The page itself does not scroll. A | splits the row into Web, Chat, Messages, Highlights, ForgetMeNot, Bubbles, and ScratchPad. The Bubbles circle opens Chat Bubbles and Word Bubbles. Ctrl+Shift+F floats the open panel, Ctrl+Shift+X docks it, Ctrl+Shift+S opens Setup. ScratchPad's DuoPaint is the real drawing sheet from the app.</p>
       
       <h2>How chat arrives</h2>
-      <p>Twitch chat comes from Twitch's official EventSub feed. While the splash is up, BluberryJam reads the Twitch page once, off-screen, and adds any lines that are not already in today's log. Those lines show in BluberryJam WebChat, and in Twitch IRC Chat when that switch is on. After that read, new Twitch lines come from EventSub. In Setup, paste the same client id you use for IRC, then click EventSub. Twitch shows a code. Enter it at twitch.tv/activate. After that, BluberryJam listens for the checked channel and shows badge pictures. YouTube chat still comes from the page. Twitch IRC is optional. You do not have to turn it on.</p>
+      <p>Twitch chat comes from Twitch's official EventSub feed. While the splash is up, BluberryJam reads the Twitch page once, off-screen, and adds any lines that are not already in today's log. Those lines show in BluberryJam WebChat, and in Twitch IRC Chat when that switch is on. After that read, new Twitch lines come from EventSub. YouTube chat still comes from the page. Twitch IRC is optional. You do not have to turn it on. Signing in is the next section.</p>
+    </article>
+    <article>
+      <h2>Signing in to Twitch</h2>
+      <p>You do not copy an OAuth token for Windows, or for EventSub on Android. BluberryJam asks Twitch for the token after you approve a short code at <a href="https://www.twitch.tv/activate">twitch.tv/activate</a>. The token stays on that computer or phone and renews itself. You sign in again only when Twitch refuses the saved one.</p>
+      <p><strong>The client id.</strong> Twitch will not start a login without a client id. It is not your Twitch password, and it is not the token. One id works for every copy of BluberryJam. If someone gave you the app, they can give you this id. In Setup, paste it into Twitch client id. On Android that box hides what you type. That is normal.</p>
+      <p>To make the id yourself, sign in at <a href="https://dev.twitch.tv/console/apps">dev.twitch.tv</a> and register an application named BluberryJam. Twitch asks for an OAuth Redirect URL. Type <code>http://localhost</code>. This login does not open that address. Copy the Client ID only. Leave the client secret where it is. BluberryJam never asks for it.</p>
+      <p><strong>Windows, EventSub.</strong> EventSub is the Twitch chat BluberryJam shows. In Setup, with the client id filled in, click EventSub. A code appears and the browser opens twitch.tv/activate. Sign in as the Twitch account you chat as, enter the code, and click Authorize. Twitch asks to read chat, send chat, and use whispers. The status line then says EventSub connected as your name. The saved file is Documents\BluberryJam\eventsub-auth.json. Another try waits 60 seconds. A code that sits too long expires. Click EventSub again for a new one.</p>
+      <p><strong>Windows, IRC.</strong> IRC is optional. It uses the same client id and its own login. Approving EventSub does not approve IRC. Open Twitch IRC Chat, or use Connect in Setup, and click Connect. A second code appears. Enter it at twitch.tv/activate and authorize. This login asks to read and send IRC chat. The same 60 second wait applies. Clicking Connect while a code is showing cancels that login. After it connects, Twitch IRC Chat joins the checked channel. The saved file is Documents\BluberryJam\irc-auth.json. A token Chatty already saved is used when BluberryJam has none of its own.</p>
+      <p><strong>Android, EventSub.</strong> In Setup, under Twitch EventSub, paste the same client id and tap Connect. The code appears on the phone. Tap Open twitch.tv/activate, sign in, and enter the code. The status says signed in as your name. Chat lines then come straight from Twitch, and the Chat box sends through EventSub. The login stays on the phone and renews itself. Sign out puts Twitch chat back on the web page.</p>
+      <p><strong>Android, IRC.</strong> The phone does not ask Twitch for an IRC code. It uses the sign-in Windows already saved. On Windows, finish Connect so IRC is signed in. Open Documents\BluberryJam\irc-auth.json in Notepad. Copy only the AccessToken value, the long string between the quotes. Do not copy the whole file, and do not send that string to anyone. It lets a person chat as you. On the phone, open Setup, then IRC, paste it into Sign-in, and tap Sign in. The line says signed in as your name. Open IRC joins the channel you chose. If Twitch refuses it, click Connect on Windows again and paste the new AccessToken.</p>
     </article>
     <article>
       <h2>Tabs</h2>
@@ -570,7 +591,7 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
     </article>
     <article>
       <h2>Twitch IRC</h2>
-      <p>'Twitch IRC Chat' is Windows. It shows the checked channel in the Twitch look, or with IRC marks when Name Style is IRC marks. A name color comes from IRC, and a name with no color uses the default palette. The list shows the last 600 lines of today's IRC file. Lines the splash read that are not already in that file join the list once. The bar has Chat and IRCMonitor. Chat is the readable list. IRCMonitor is the raw log inside this tab, and it opens scrolled to the newest line on the connection that is already open. The gear sets font size, edit box size, line spacing, name style, readable colours, timestamps, replies, show nick list, nick badges, and show /me. Show nick list puts one name column beside whichever view is open. Nick badges shows badge pictures, and off keeps the ordinary marks. Show /me hides that button. The ✦ popup stays open so a custom button can be clicked as many times as you want, and Close puts it away. A custom button GIF plays while that popup is open. Shift+right-click removes one. Hover an ASCII name and the face pops out at the text size of the chat you are in. Edit ASCII opens the text file so you can add your own. Twitch chat in BluberryJam comes from EventSub. IRC stays optional. If you turn it on, it still shows the checked channel, and a right-click on a nick opens the same menu as a message name. IRC writes only the lines it receives. A magenta name paints that row magenta. A green name outlines it in green.</p>
+      <p>'Twitch IRC Chat' is Windows. It shows the checked channel in the Twitch look, or with IRC marks when Name Style is IRC marks. A name color comes from IRC, and a name with no color uses the default palette. The list shows the last 1000 lines of today's IRC file. Lines the splash read that are not already in that file join the list once. Lines Messages already has, from EventSub or that splash read, are added when IRC missed them. Signing in is under Signing in to Twitch. The bar has Chat and IRCMonitor. Chat is the readable list. IRCMonitor is the raw log inside this tab, and it opens scrolled to the newest line on the connection that is already open. The gear sets font size, edit box size, line spacing, name style, readable colours, timestamps, replies, show nick list, nick badges, and show /me. Show nick list puts one name column beside whichever view is open. Nick badges shows badge pictures, and off keeps the ordinary marks. Show /me hides that button. The ✦ popup stays open so a custom button can be clicked as many times as you want, and Close puts it away. A custom button GIF plays while that popup is open. Shift+right-click removes one. Hover an ASCII name and the face pops out at the text size of the chat you are in. Edit ASCII opens the text file so you can add your own. Twitch chat in BluberryJam comes from EventSub. IRC stays optional. If you turn it on, it still shows the checked channel, and a right-click on a nick opens the same menu as a message name. IRC writes only the lines it receives. A magenta name paints that row magenta. A green name outlines it in green.</p>
     </article>
         </div>
       </section>
@@ -580,6 +601,16 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
   <p class="caption" id="caption"></p>
 </div>
 <div class="menu" id="menu"></div>
+<div id="shotView" hidden>
+  <div id="shotBar">
+    <button type="button" id="shotSize">Larger</button>
+    <button type="button" id="shotClose">Close</button>
+  </div>
+  <figure>
+    <img id="shotImg" alt="">
+    <figcaption id="shotCap"></figcaption>
+  </figure>
+</div>
 <script>
 const STOP = new Set("a about above after again against all almost already also although always am an and another any are aren't as at be because been before being below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each either else enough even ever every few for from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's however i i'd i'll i'm i've if in into is isn't it it's its itself just less let's little many me more most much mustn't my myself nearly neither never no nor not now of off often on once only or other others ought our ours ourselves out over own quite rather really same shan't she she'd she'll she's should shouldn't since so some sometimes still such than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those though through to too under unless until up usually very was wasn't we we'd we'll we're we've were weren't what what's when when's where where's whether which while who who's whom why why's with won't would wouldn't yet you you'd you'll you're you've your yours yourself yourselves".split(" "));
 const THEMES = {
@@ -716,7 +747,7 @@ const captions = {
   twitch:"'Twitch' keeps the purple rows. This room is the void pizza. This is a mock up. When online, real Twitch channel emotes are shown.",
   youtube:"'YouTube' keeps the dark rows with the red edge. This room is the potato argument.",
   "twitch-chat":"'Twitch Chat' is the live Twitch room. It is the chat only, with no stream video and no stream audio. This is a mock up of that page. The real page stays open while you look at the other tabs. When online, real Twitch channel emotes are shown.",
-  "twitch-irc":"'Twitch IRC Chat' is the checked channel over IRC. It sits in the Chat group when that switch is on. This is a mock up of that tab. A name color comes from IRC. The list shows the last 600 lines of today's IRC file.",
+  "twitch-irc":"'Twitch IRC Chat' is the checked channel over IRC. It sits in the Chat group when that switch is on. This is a mock up of that tab. A name color comes from IRC. The list shows the last 1000 lines of today's IRC file.",
   "youtube-chat":"'YouTube Chat' is the live YouTube room. It is the chat only, with no stream video and no stream audio. This is a mock up of that page. The real page stays open while you look at the other tabs.",
   "youtube-browser":"'YouTube Browser' sits beside the Twitch browser. It opens the streaming channel. The live video is a link on that page.",
   "chat-bubbles":"This practice screen is the Android 'Chat Bubbles' tab. It draws 100 messages at a time. Latest, on the right, follows new lines. Start, on the left, shows the first 100 and stays still. This practice log uses a shorter window so the slider has somewhere to move. A short line is a small circle. A longer line grows so the time and the paragraph fit. Pinch to zoom and drag with two fingers. Zoomed in, circles outside the window are skipped. On Windows, Chat Bubbles is a Browser bookmark. It opens ChatBubbles.html beside BluberryJam.exe and packs one saved log when you choose a file.",
@@ -1577,7 +1608,7 @@ function show(next){
     const irc = next==="twitch-irc";
     $("liveUrl").textContent = irc ? `irc.twitch.tv #${guideChannel}` : yt ? "youtube.com/live_chat" : "twitch.tv/popout/chat";
     $("liveBody").textContent = irc
-      ? "This is a mock up of 'Twitch IRC Chat'. It shows the checked channel. A name color comes from IRC, and the list is the last 600 lines of today's IRC file."
+      ? "This is a mock up of 'Twitch IRC Chat'. It shows the checked channel. A name color comes from IRC, and the list is the last 1000 lines of today's IRC file."
       : yt
       ? "This is a mock up of the 'YouTube Chat' room. The real page is the chat only, with no stream video and no stream audio."
       : "This is a mock up of the 'Twitch Chat' room. The real page is the chat only, with no stream video and no stream audio.";
@@ -2630,6 +2661,34 @@ $("lastChat").addEventListener("keydown", e=>{
     : `${name?"Nobody by that name has spoken.":"Type a nickname, then press Enter."} <button type="button" id="lastChatClose" class="tiny">Close</button>`;
   $("lastChatClose").onclick = ()=>{ box.style.display = "none"; };
 });
+const shotView = $("shotView");
+function setShotSize(full){
+  shotView.classList.toggle("full", full);
+  $("shotSize").textContent = full ? "Fit" : "Larger";
+  shotView.scrollTop = 0;
+}
+function closeShot(){
+  shotView.hidden = true;
+  setShotSize(false);
+  $("shotImg").removeAttribute("src");
+}
+document.querySelectorAll(".shots a").forEach(link=>{
+  link.addEventListener("click", e=>{
+    e.preventDefault();
+    const img = link.querySelector("img");
+    $("shotImg").src = link.getAttribute("href");
+    $("shotImg").alt = img ? img.alt : "";
+    const cap = link.parentElement.querySelector("figcaption");
+    $("shotCap").textContent = cap ? cap.textContent : "";
+    setShotSize(false);
+    shotView.hidden = false;
+  });
+});
+$("shotSize").onclick = ()=> setShotSize(!shotView.classList.contains("full"));
+$("shotImg").onclick = ()=> setShotSize(!shotView.classList.contains("full"));
+$("shotClose").onclick = closeShot;
+shotView.addEventListener("click", e=>{ if (e.target === shotView) closeShot(); });
+document.addEventListener("keydown", e=>{ if (e.key === "Escape" && !shotView.hidden) closeShot(); });
 forgetLoad();
 show("all");
 </script>

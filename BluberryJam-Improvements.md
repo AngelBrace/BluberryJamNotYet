@@ -5,7 +5,7 @@ Repo: https://github.com/AngelBrace/BluberryJam
 
 ## Chat feed
 
-- EventSub is the Twitch feed. Device login, token in `Documents/BluberryJam/eventsub-auth.json`.
+- EventSub is the Twitch feed. Device login, token in `Documents/BluberryJam/eventsub-auth.json`. IRC is a second device login (`chat:read` `chat:edit`) in `irc-auth.json`. Android EventSub uses the same code. Android IRC pastes the Windows AccessToken. The guide section is Signing in to Twitch.
 - Subscribes to chat, title changes, stream online/offline, chat clear, and chat settings.
 - Badges resolve from Helix global and channel endpoints.
 - Emote names load once on connect (Twitch global, channel, BTTV global, BTTV channel) and cache to `Documents/BluberryJam/emote-cache.json`.
@@ -24,7 +24,7 @@ Repo: https://github.com/AngelBrace/BluberryJam
 - Each word is one element. A name or a link is one button, and an emote is one picture.
 - One wheel notch up stops the follow. The list holds that message while new lines arrive and old ones trim.
 - Each panel wraps to its own width. Resizing one window does not redraw the others.
-- Logs are append-only. Each feed writes its own lines. No day rewrite, no IRC-to-Webchat sync.
+- Logs are append-only. Each feed writes its own lines. No day rewrite. IRC fills gaps from Messages (EventSub and the splash read) without writing those lines into the IRC log file.
 
 ## Search
 

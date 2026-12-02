@@ -4,7 +4,26 @@ BluberryJam 1.0 for Android is the file `BluberryJam.apk`. It is not on the Play
 
 Chat is BluberryJam's own list, with a color around each name and a Chat box under the lines. A new line moves that list to the latest message when you are already at the bottom. Twitch's web chat and YouTube chat do the same. In Setup, Twitch switches that same stop to the web page. YouTube is the live chat page. Stream plays the channel as a 16:9 picture. It does not open the Twitch page, so the app prompt does not appear. Swipe right from Chat for the full picture, and swipe left to come back. Video on Chat hides the picture and keeps the sound. Tap Video again and the picture returns. Setup can open Stream already full. IRC is in Setup, and it sends after the sign-in there. All, the logs, Chat Bubbles, Word Bubbles, Highlights, and the scratch pad are in Setup too. 'Chat Bubbles' draws 100 lines at a time, and its slider looks back to the start. 'Word Bubbles' takes a still picture when you open it. How many starts at 40 and goes up to 1000. 'Highlights' keeps today's matching lines, oldest first, with the name and the time. Log Viewer can open a saved day, and that page has its own Chat Bubbles and Word Bubbles. Closing Log Viewer closes those views. In 'Setup', Text sets the message size, starting at 14, and the arrows set the row height. A sample row shows the size, and that choice is remembered.
 
-YouTube chat asks YouTube for new lines on YouTube's own timer, the same way the Windows app does, so it keeps going when the YouTube page would time out. The YouTube page stays open for sending. Twitch chat can come from EventSub. In Setup, under Twitch EventSub, paste your Twitch client id and tap Connect. A code appears. Tap Open twitch.tv/activate, sign in, and enter that code. The login stays on the phone and renews itself. Chat lines then come straight from Twitch, and the Chat box sends through EventSub. Sign out puts Twitch chat back on the page. Times show as hour, minute, and second.
+YouTube chat asks YouTube for new lines on YouTube's own timer, the same way the Windows app does, so it keeps going when the YouTube page would time out. The YouTube page stays open for sending. Times show as hour, minute, and second.
+
+## Sign in to Twitch
+
+You do not copy an OAuth token for EventSub. The phone shows a code, and you approve it in a browser.
+
+1. In Setup, under **Twitch EventSub**, paste the Twitch client id. It is the same id the Windows app uses. It is not your password. The box hides what you type. That is normal.
+2. Tap **Connect**. A code appears.
+3. Tap **Open twitch.tv/activate**. Sign in as the account you chat as, enter the code, and approve it. Twitch asks to read chat, send chat, and use whispers.
+4. The status says signed in as your name. Chat lines come straight from Twitch, and the Chat box sends through EventSub. The login stays on the phone and renews itself.
+5. **Sign out** puts Twitch chat back on the web page.
+
+IRC on the phone is a different sign-in. The phone does not ask Twitch for an IRC code. It uses the one Windows already saved.
+
+1. On Windows, click **Connect** and finish the IRC code at twitch.tv/activate.
+2. Open `Documents\BluberryJam\irc-auth.json` in Notepad.
+3. Copy only the AccessToken value, the long string between the quotes. Do not copy the whole file, and do not send that string to anyone. It lets a person chat as you.
+4. On the phone, open Setup, then **IRC**. Paste it into **Sign-in** and tap **Sign in**.
+5. The line says signed in as your name. **Open IRC** joins the channel you chose.
+6. If Twitch refuses it, click Connect on Windows again and paste the new AccessToken.
 
 ## Copy the file to the phone
 
