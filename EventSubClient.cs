@@ -330,6 +330,9 @@ public sealed class EventSubClient : IAsyncDisposable
             "stream.offline" => "Stream is offline.",
             "channel.chat.clear" => "Chat was cleared.",
             "channel.chat_settings.update" => SettingsText(ev),
+            "channel.chat.notification" => NotificationText(ev),
+            "channel.chat.message_delete" => "A message was removed.",
+            "channel.chat.clear_user_messages" => ClearedUserText(ev),
             _ => ""
         };
         if (text.Length == 0)
@@ -343,6 +346,33 @@ public sealed class EventSubClient : IAsyncDisposable
             ChannelRole = "system"
         });
         Status?.Invoke(text);
+    }
+
+
+    private static string NotificationText(JsonElement ev)
+    {
+        var kind = ev.TryGetProperty("notice_type", out var k) ? k.GetString() ?? "" : "";
+        var who = ev.TryGetProperty("chatter_user_name", out var n) ? n.GetString() ?? "" : "";
+        var text = "";
+        if (ev.TryGetProperty("message", out var message) && message.TryGetProperty("text", out var textEl))
+            text = textEl.GetString() ?? "";
+        var line = kind switch
+        {
+            "sub" or "resub" => who.Length > 0 ? who + " subscribed." : "A new subscriber.",
+            "sub_gift" or "community_sub_gift" or "gift_paid_upgrade" => who.Length > 0 ? who + " gifted a sub." : "A gift sub.",
+            "raid" => who.Length > 0 ? who + " is raiding." : "A raid.",
+            "announcement" => "Announcement.",
+            _ => who.Length > 0 ? who + " — " + (kind.Length > 0 ? kind : "notice") : ""
+        };
+        if (text.Length > 0 && line.Length > 0)
+            return line + " " + text;
+        return line.Length > 0 ? line : text;
+    }
+
+    private static string ClearedUserText(JsonElement ev)
+    {
+        var who = ev.TryGetProperty("target_user_name", out var n) ? n.GetString() ?? "" : "";
+        return who.Length > 0 ? who + "'s messages were cleared." : "A user's messages were cleared.";
     }
 
     private static string UpdateText(JsonElement ev)
@@ -386,7 +416,10 @@ public sealed class EventSubClient : IAsyncDisposable
             ok &= await SubscribeOne(cred, sessionId, "stream.offline", "1", channel);
             ok &= await SubscribeOne(cred, sessionId, "channel.chat.clear", "1", chat);
             ok &= await SubscribeOne(cred, sessionId, "channel.chat_settings.update", "1", chat);
-            Status?.Invoke(ok ? "EventSub listening. Title, live, and chat settings too." : "EventSub listening. Some extras failed.");
+            ok &= await SubscribeOne(cred, sessionId, "channel.chat.notification", "1", chat);
+            ok &= await SubscribeOne(cred, sessionId, "channel.chat.message_delete", "1", chat);
+            ok &= await SubscribeOne(cred, sessionId, "channel.chat.clear_user_messages", "1", chat);
+            Status?.Invoke(ok ? "EventSub listening. Title, live, chat notices, and removals too." : "EventSub listening. Some extras failed.");
             await EmoteCache.LoadAsync(cred, broadcasterId);
         }
         catch (Exception ex)
