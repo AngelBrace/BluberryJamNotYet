@@ -13,7 +13,7 @@ You do not copy an OAuth token for EventSub. The phone shows a code, and you app
 1. In Setup, under **Twitch EventSub**, paste the Twitch client id. It is the same id the Windows app uses. It is not your password. The box hides what you type. That is normal.
 2. Tap **Connect**. A code appears.
 3. Tap **Open twitch.tv/activate**. Sign in as the account you chat as, enter the code, and approve it. Twitch asks to read chat, send chat, and use whispers.
-4. The status says signed in as your name. Chat lines come straight from Twitch, and the Chat box sends through EventSub. The login stays on the phone and renews itself.
+4. The status says signed in as your name. Chat lines come straight from Twitch, and the Chat box sends through EventSub. The login stays on the phone and renews itself. After an update, tap Connect again so Twitch can grant newer permissions. A missing permission does not stop chat.
 5. **Sign out** puts Twitch chat back on the web page.
 
 IRC on the phone is a different sign-in. The phone does not ask Twitch for an IRC code. It uses the one Windows already saved.

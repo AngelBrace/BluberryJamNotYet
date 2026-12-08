@@ -14,8 +14,8 @@ public partial class MainWindow
     {
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0) };
         bar.Children.Add(ReplyEmoteBtn("✦", box, 16, "Custom buttons. The popup stays open so you can click them as many times as you want."));
-        bar.Children.Add(ReplyEmoteBtn("★", box, 12, "Fave emotes."));
         bar.Children.Add(ReplyEmoteBtn("⚡", box, 12, "Quick emotes."));
+        bar.Children.Add(ReplyEmoteBtn("★", box, 12, "Fave emotes."));
         bar.Children.Add(ReplyEmoteBtn("☺", box, 16, "Emotes, emoji, and ASCII."));
         return bar;
     }

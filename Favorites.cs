@@ -75,6 +75,13 @@ public class FavoriteLists
     public bool ForgetMeNot { get; set; }
     public bool ForgetArrivalBell { get; set; } = true;
     public bool? ForgetCopyToChats { get; set; }
+    public bool? ForgetEnterMode { get; set; }
+    public List<string>? LinkHidden { get; set; }
+    public Dictionary<string, PanelLook>? PanelLooks { get; set; }
+    public BluberryMessageLists? BluberryMessages { get; set; }
+    public bool? BluberryAutoSend { get; set; }
+    public List<string>? GiftQuickReplies { get; set; }
+    public bool? GiftAutoSend { get; set; }
     public bool GiftNoticesSingle { get; set; }
     public bool NickTint { get; set; }
     public bool TextShadow { get; set; }
@@ -107,6 +114,7 @@ public class FavoriteLists
     public bool? IrcShowNicks { get; set; }
     public bool? IrcNickBadges { get; set; }
     public bool? IrcShowMe { get; set; }
+    public bool CapsFilter { get; set; }
     public int IrcFont { get; set; }
     public int IrcEditSize { get; set; }
     public int? IrcLineSpace { get; set; }

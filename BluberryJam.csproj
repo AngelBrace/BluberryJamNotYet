@@ -30,6 +30,7 @@
     <Resource Include="Graphics\highlightIcon.png" />
     <Resource Include="Graphics\scratchpadIcon.png" />
     <Resource Include="Graphics\forgetmenotIcon.png" />
+    <Resource Include="Graphics\bluberry_icon.png" />
   </ItemGroup>
 
   <ItemGroup>

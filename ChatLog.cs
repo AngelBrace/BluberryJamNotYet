@@ -198,6 +198,39 @@ public static class ChatLog
         writer?.Join(TimeSpan.FromSeconds(4));
     }
 
+    private static List<ChatMessage> WithoutCheerShadows(List<ChatMessage> messages)
+    {
+        if (messages.Count < 2)
+            return messages;
+        var shadows = new List<ChatMessage>();
+        foreach (var msg in messages)
+        {
+            if (msg.NoticeType != "cheer" || msg.Bits <= 0)
+                continue;
+            if (!LogStamp.TryRead(msg.Time ?? "", out var at))
+                continue;
+            foreach (var other in messages)
+            {
+                if (ReferenceEquals(other, msg) || other.NoticeType == "cheer" || other.Bits != msg.Bits)
+                    continue;
+                if (!string.Equals(other.User, msg.User, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!LogStamp.TryRead(other.Time ?? "", out var otherAt))
+                    continue;
+                if (Math.Abs((at - otherAt).TotalSeconds) > 20)
+                    continue;
+                shadows.Add(msg);
+                break;
+            }
+        }
+
+        if (shadows.Count == 0)
+            return messages;
+        foreach (var shadow in shadows)
+            messages.Remove(shadow);
+        return messages;
+    }
+
     public static bool Skip(ChatMessage msg)
     {
         return (msg.User ?? "").Trim().Equals("Kappa", StringComparison.OrdinalIgnoreCase);
@@ -296,7 +329,7 @@ public static class ChatLog
 
         if (progress != null && lastPercent < 100)
             progress.Report((total, total));
-        return messages;
+        return WithoutCheerShadows(messages);
     }
 
     private static void Run()
@@ -588,6 +621,8 @@ public class ChatLogEntry
     public string Note { get; set; } = "";
     public string ChannelRole { get; set; } = "";
     public string NameColor { get; set; } = "";
+    public string NoticeType { get; set; } = "";
+    public int Bits { get; set; }
     public List<ChatBadge> Badges { get; set; } = new();
     public List<ChatPart> Parts { get; set; } = new();
 
@@ -607,6 +642,8 @@ public class ChatLogEntry
             Note = msg.Note ?? "",
             ChannelRole = msg.ChannelRole ?? "",
             NameColor = msg.NameColor ?? "",
+            NoticeType = msg.NoticeType ?? "",
+            Bits = msg.Bits,
             Badges = msg.Badges ?? new List<ChatBadge>(),
             Parts = msg.Parts ?? new List<ChatPart>()
         };
@@ -628,6 +665,8 @@ public class ChatLogEntry
             Note = Note ?? "",
             ChannelRole = ChannelRole ?? "",
             NameColor = NameColor ?? "",
+            NoticeType = NoticeType ?? "",
+            Bits = Bits,
             Badges = Badges ?? new List<ChatBadge>(),
             Parts = Parts ?? new List<ChatPart>()
         };

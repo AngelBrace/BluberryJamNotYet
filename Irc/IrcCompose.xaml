@@ -109,14 +109,14 @@
                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                 FontSize="16" FontFamily="Segoe UI Symbol" Click="Buttons_Click"
                                 ToolTip="Custom buttons. The popup stays open so you can click them as many times as you want."/>
-                        <Button x:Name="FaveBtn" Content="★ Fave" Height="30" Padding="8,0" Margin="0,0,2,0"
-                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
-                                FontSize="12" FontFamily="Segoe UI Symbol" Click="Fave_Click"
-                                ToolTip="Fave Emotes. Opens a panel you drag emotes into."/>
                         <Button x:Name="QuickBtn" Content="⚡ Quick" Height="30" Padding="8,0" Margin="0,0,2,0"
                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                 FontSize="12" FontFamily="Segoe UI Symbol" Click="Quick_Click"
                                 ToolTip="Quick Emotes. Opens a single row of emotes you drag in."/>
+                        <Button x:Name="FaveBtn" Content="★ Fave" Height="30" Padding="8,0" Margin="0,0,2,0"
+                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                FontSize="12" FontFamily="Segoe UI Symbol" Click="Fave_Click"
+                                ToolTip="Fave Emotes. Opens a panel you drag emotes into."/>
                         <Button x:Name="EmotesBtn" Content="☺ Emotes" Height="30" Padding="8,0"
                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                 FontSize="12" FontFamily="Segoe UI Symbol" Click="Emotes_Click"
@@ -349,10 +349,12 @@
                                           ToolTip="Show a line when someone leaves the room."/>
                                 <TextBlock Text="Show parts" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <Button Content="Clear chat" Padding="10,4" HorizontalContentAlignment="Left" Click="Clear_Click"
-                                    ToolTip="Clear this list. The IRC log file keeps everything."/>
-                            <TextBlock Text="Ignored" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,12,0,4"/>
-                            <StackPanel x:Name="IgnoredList"/>
+                            <DockPanel Margin="0,0,0,12">
+                                <CheckBox x:Name="CapsToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                          Checked="Setting_Changed" Unchecked="Setting_Changed"
+                                          ToolTip="Warn before a message whose letters are all caps, or that has a word in all caps. Off sends the line as typed."/>
+                                <TextBlock Text="Caps Filter" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                            </DockPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

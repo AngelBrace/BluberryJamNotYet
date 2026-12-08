@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -26,18 +27,34 @@ public sealed class ChatterNote : INotifyPropertyChanged
     public List<ChatterBadge> Badges { get; set; } = new();
     public string SubYears { get; set; } = "";
     public string Roles { get; set; } = "";
+    public List<string> AlsoKnown { get; set; } = new();
     public string Text { get; set; } = "";
     public bool Friend { get; set; }
     public bool Nice { get; set; }
     public bool Naughty { get; set; }
     public DateTime FirstSeen { get; set; }
     public DateTime LastSeen { get; set; }
+    public int WordCount { get; set; }
+    public string CountedAt { get; set; } = "";
+    public List<string> CountedKeys { get; set; } = new();
+
+    private static readonly SolidColorBrush InkGreen = Freeze(Color.FromRgb(51, 204, 51));
+    private static readonly SolidColorBrush InkBlue = Freeze(Color.FromRgb(51, 102, 255));
+    private static readonly SolidColorBrush InkMagenta = Freeze(Color.FromRgb(255, 32, 255));
+    private static readonly SolidColorBrush InkGrey = Freeze(Color.FromRgb(140, 140, 148));
+    private static readonly SolidColorBrush InkGold = Freeze(Color.FromRgb(0xE6, 0xB8, 0x00));
 
     [JsonIgnore]
     public bool HasColor => NameBrush != null;
 
     [JsonIgnore]
     public Brush? NameBrush { get; private set; }
+
+    [JsonIgnore]
+    public Brush BerryBrush { get; private set; } = InkGrey;
+
+    [JsonIgnore]
+    public string BerryLabel { get; private set; } = "Grey - not tracked";
 
     [JsonIgnore]
     public string Detail
@@ -47,6 +64,7 @@ public sealed class ChatterNote : INotifyPropertyChanged
             var bits = new List<string>();
             if (Platform.Length > 0)
                 bits.Add(Platform.Equals("youtube", StringComparison.OrdinalIgnoreCase) ? "YouTube" : "Twitch");
+            bits.Add(WordCount.ToString("N0", CultureInfo.InvariantCulture) + (WordCount == 1 ? " word" : " words"));
             if (Roles.Length > 0)
                 bits.Add(Roles);
             if (SubYears.Length > 0)
@@ -57,10 +75,55 @@ public sealed class ChatterNote : INotifyPropertyChanged
                 bits.Add("Nice");
             if (Naughty)
                 bits.Add("Naughty");
+            if (AlsoKnown.Count > 0)
+                bits.Add("Also " + string.Join(" ", AlsoKnown.Select(name => "@" + name)));
+            if (FormerNicks.Count > 0)
+                bits.Add("Was " + string.Join(", ", FormerNicks));
+            if (Login.Length > 0 && !Login.Equals(Nick, StringComparison.OrdinalIgnoreCase))
+                bits.Add(Login);
+            if (FirstSeen != default)
+                bits.Add("First " + FirstSeen.ToString("yyyy-MM-dd HH:mm"));
             if (LastSeen != default)
                 bits.Add(LastSeen.ToString("yyyy-MM-dd HH:mm"));
             return string.Join("  ·  ", bits);
         }
+    }
+
+    public void PaintBerry(string? state)
+    {
+        Brush brush;
+        string label;
+        switch ((state ?? "").Trim().ToLowerInvariant())
+        {
+            case "gold":
+                brush = InkGold;
+                label = "Gold - in the room";
+                break;
+            case "blue":
+                brush = InkBlue;
+                label = "Blue - greeted";
+                break;
+            case "pink":
+            case "magenta":
+                brush = InkMagenta;
+                label = "Magenta - parted";
+                break;
+            case "green":
+                brush = InkGreen;
+                label = "Green - here";
+                break;
+            default:
+                brush = InkGrey;
+                label = "Grey - not tracked";
+                break;
+        }
+
+        if (ReferenceEquals(BerryBrush, brush) && BerryLabel == label)
+            return;
+        BerryBrush = brush;
+        BerryLabel = label;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BerryBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BerryLabel)));
     }
 
     public void Publish()
@@ -69,9 +132,17 @@ public sealed class ChatterNote : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Nick)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Badges)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WordCount)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasColor)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NameBrush)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Detail)));
+    }
+
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private static Brush? BrushFor(string text)
@@ -144,7 +215,12 @@ public static class ChatterNotes
                 note.Roles = note.Roles ?? "";
                 note.Text = note.Text ?? "";
                 note.FormerNicks ??= new List<string>();
+                note.AlsoKnown = CleanNames(note.AlsoKnown, note.Nick);
                 note.Badges ??= new List<ChatterBadge>();
+                note.CountedAt ??= "";
+                note.CountedKeys ??= new List<string>();
+                if (note.WordCount < 0)
+                    note.WordCount = 0;
                 note.Key = note.Key.Length > 0 ? note.Key : KeyFor(note.Platform, note.UserId, note.Nick);
                 note.Publish();
                 ByKey[note.Key] = note;
@@ -181,12 +257,16 @@ public static class ChatterNotes
         return PageInk(color) ? "" : color;
     }
 
-    public static ChatterNote For(string nick)
+    public static ChatterNote For(string nick) => For(nick, "");
+
+    public static ChatterNote For(string nick, string platform)
     {
-        var found = FindNick(Clean(nick), "");
+        nick = Clean(nick);
+        platform = (platform ?? "").Trim().ToLowerInvariant();
+        var found = FindNick(nick, platform);
         if (found != null)
             return found;
-        return new ChatterNote { Nick = Clean(nick) };
+        return new ChatterNote { Nick = nick, Platform = platform };
     }
 
     public static Noted Remember(ChatMessage msg)
@@ -306,22 +386,69 @@ public static class ChatterNotes
             changed = true;
         }
 
-        if (changed)
-        {
-            note.Publish();
-            _dirty = true;
-        }
+        if (CountWords(note, msg))
+            changed = true;
+        note.Publish();
+        _dirty = true;
 
         return new Noted { Note = note, Dropped = dropped, Created = created, Changed = changed };
+    }
+
+    public static List<string> Others(string nick)
+    {
+        var names = ListedAlso(nick);
+        var seen = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase) { Clean(nick) };
+        if (!ByNick.TryGetValue(Clean(nick), out var list))
+            return names;
+        foreach (var item in list)
+        {
+            foreach (var old in item.FormerNicks)
+                AddOther(names, seen, old);
+        }
+
+        return names;
+    }
+
+    public static List<string> ListedAlso(string nick)
+    {
+        nick = Clean(nick);
+        var names = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { nick };
+        if (nick.Length == 0 || !ByNick.TryGetValue(nick, out var list))
+            return names;
+        foreach (var note in list)
+        {
+            AddOther(names, seen, note.Nick);
+            foreach (var aka in note.AlsoKnown)
+                AddOther(names, seen, aka);
+        }
+
+        return names;
+    }
+
+    public static string Primary(string nick)
+    {
+        nick = Clean(nick);
+        if (nick.Length == 0 || !ByNick.TryGetValue(nick, out var list))
+            return nick;
+        foreach (var note in list)
+        {
+            if (!note.Nick.Equals(nick, StringComparison.OrdinalIgnoreCase)
+                && note.AlsoKnown.FindIndex(name => name.Equals(nick, StringComparison.OrdinalIgnoreCase)) >= 0)
+                return note.Nick;
+        }
+
+        var found = FindNick(nick, "");
+        return found != null && found.Nick.Length > 0 ? found.Nick : nick;
     }
 
     public static ChatterNote? Write(string nick, string text, bool friend, bool nice, bool naughty)
     {
         nick = Clean(nick);
-        return Apply(FindNick(nick, ""), nick, text, friend, nice, naughty);
+        return Apply(FindNick(nick, ""), nick, text, friend, nice, naughty, null);
     }
 
-    public static ChatterNote? Write(ChatterNote? person, string nick, string text, bool friend, bool nice, bool naughty)
+    public static ChatterNote? Write(ChatterNote? person, string nick, string text, bool friend, bool nice, bool naughty, string? alsoText = null)
     {
         nick = Clean(nick);
         ChatterNote? note = null;
@@ -330,15 +457,16 @@ public static class ChatterNotes
             && ReferenceEquals(stored, person))
             note = person;
         note ??= FindNick(nick, "");
-        return Apply(note, nick, text, friend, nice, naughty);
+        return Apply(note, nick, text, friend, nice, naughty, alsoText);
     }
 
-    private static ChatterNote? Apply(ChatterNote? note, string nick, string text, bool friend, bool nice, bool naughty)
+    private static ChatterNote? Apply(ChatterNote? note, string nick, string text, bool friend, bool nice, bool naughty, string? alsoText)
     {
         if (nick.Length == 0)
             return null;
         text = (text ?? "").Trim();
-        var blank = text.Length == 0 && !friend && !nice && !naughty;
+        var names = alsoText != null ? NamesFor(note, nick, alsoText) : note?.AlsoKnown ?? new List<string>();
+        var blank = text.Length == 0 && !friend && !nice && !naughty && names.Count == 0;
         if (note == null || note.Nick.Length == 0)
         {
             if (blank)
@@ -351,11 +479,14 @@ public static class ChatterNotes
                 Friend = friend,
                 Nice = nice,
                 Naughty = naughty,
+                AlsoKnown = names,
                 FirstSeen = DateTime.Now,
                 LastSeen = DateTime.Now
             };
             ByKey[note.Key] = note;
             Index(note);
+            if (alsoText != null)
+                SetAlso(note, names);
             note.Publish();
             _dirty = true;
             Snapshot(false);
@@ -366,6 +497,8 @@ public static class ChatterNotes
         note.Friend = friend;
         note.Nice = nice;
         note.Naughty = naughty;
+        if (alsoText != null)
+            SetAlso(note, names);
         if (blank && !HasIdentity(note))
         {
             Drop(note);
@@ -422,6 +555,12 @@ public static class ChatterNotes
             into.Login = from.Login ?? "";
         if (into.Badges.Count == 0 && from.Badges is { Count: > 0 })
             into.Badges = from.Badges;
+        if (from.WordCount > into.WordCount)
+        {
+            into.WordCount = from.WordCount;
+            into.CountedAt = from.CountedAt ?? "";
+            into.CountedKeys = from.CountedKeys ?? new List<string>();
+        }
         if (from.FirstSeen != default && (into.FirstSeen == default || from.FirstSeen < into.FirstSeen))
             into.FirstSeen = from.FirstSeen;
         if (from.LastSeen > into.LastSeen)
@@ -439,18 +578,86 @@ public static class ChatterNotes
             into.FormerNicks.Add(from.Nick);
         while (into.FormerNicks.Count > 8)
             into.FormerNicks.RemoveAt(into.FormerNicks.Count - 1);
+        foreach (var aka in from.AlsoKnown ?? new List<string>())
+        {
+            if (aka.Length == 0 || aka.Equals(into.Nick, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (into.AlsoKnown.FindIndex(name => name.Equals(aka, StringComparison.OrdinalIgnoreCase)) < 0)
+                into.AlsoKnown.Add(aka);
+        }
+
+        into.AlsoKnown = CleanNames(into.AlsoKnown, into.Nick);
     }
 
     private static bool HasIdentity(ChatterNote note)
     {
-        return note.UserId.Length > 0
+        if (note.UserId.Length > 0
             || note.Platform.Length > 0
             || note.NameColor.Length > 0
             || note.Badges.Count > 0
             || note.Roles.Length > 0
             || note.SubYears.Length > 0
             || note.Login.Length > 0
-            || note.FormerNicks.Count > 0;
+            || note.FormerNicks.Count > 0
+            || note.AlsoKnown.Count > 0
+            || note.WordCount > 0)
+            return true;
+        return (note.CountedAt ?? "").Length > 0;
+    }
+
+    private static bool CountWords(ChatterNote note, ChatMessage msg)
+    {
+        if (msg.IsChannelButton)
+            return false;
+        var spoken = ChatMessage.ReadWords(msg);
+        var words = spoken.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        if (words == 0)
+            return false;
+        var at = Canonical(msg.Time);
+        var body = string.IsNullOrWhiteSpace(msg.Text) ? spoken : msg.Text;
+        var key = CountKey(msg.Platform, msg.User, at.Length > 0 ? at : (msg.Time ?? "").Trim(), body);
+        note.CountedKeys ??= new List<string>();
+        note.CountedAt ??= "";
+        if (at.Length > 0 && note.CountedAt.Length > 0)
+        {
+            var order = string.CompareOrdinal(at, note.CountedAt);
+            if (order < 0)
+                return false;
+            if (order == 0)
+            {
+                if (note.CountedKeys.Exists(saved => saved.Equals(key, StringComparison.Ordinal)) || note.CountedKeys.Count >= 48)
+                    return false;
+                note.CountedKeys.Add(key);
+                note.WordCount += words;
+                return true;
+            }
+        }
+        else if (at.Length == 0 && note.CountedKeys.Exists(saved => saved.Equals(key, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        note.WordCount += words;
+        if (at.Length > 0)
+            note.CountedAt = at;
+        note.CountedKeys.Clear();
+        note.CountedKeys.Add(key);
+        return true;
+    }
+
+    private static string Canonical(string? time)
+    {
+        if (LogStamp.TryRead(time ?? "", out var at))
+            return at.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        return (time ?? "").Trim();
+    }
+
+    private static string CountKey(string? platform, string? nick, string time, string? text)
+    {
+        var compact = string.Concat((text ?? "").Where(ch => !char.IsWhiteSpace(ch)));
+        if (compact.Length > 200)
+            compact = compact[..200];
+        return (platform ?? "").Trim().ToLowerInvariant() + "\u001f" + Clean(nick).ToLowerInvariant() + "\u001f" + (time ?? "").Trim() + "\u001f" + compact;
     }
 
     private static ChatterNote? FindNick(string nick, string platform)
@@ -479,6 +686,8 @@ public static class ChatterNotes
         AddNick(note.Nick, note);
         foreach (var old in note.FormerNicks)
             AddNick(old, note);
+        foreach (var aka in note.AlsoKnown)
+            AddNick(aka, note);
     }
 
     private static void Unindex(ChatterNote note)
@@ -486,6 +695,70 @@ public static class ChatterNotes
         RemoveNick(note.Nick, note);
         foreach (var old in note.FormerNicks)
             RemoveNick(old, note);
+        foreach (var aka in note.AlsoKnown)
+            RemoveNick(aka, note);
+    }
+
+    private static void SetAlso(ChatterNote note, List<string> names)
+    {
+        var opened = note.Nick;
+        foreach (var other in ByKey.Values)
+        {
+            if (other == note)
+                continue;
+            if (other.AlsoKnown.RemoveAll(name => name.Equals(opened, StringComparison.OrdinalIgnoreCase)) == 0)
+                continue;
+            Unindex(other);
+            Index(other);
+        }
+
+        Unindex(note);
+        note.AlsoKnown = names;
+        Index(note);
+    }
+
+    private static void AddOther(List<string> names, HashSet<string> seen, string? raw)
+    {
+        var name = Clean(raw);
+        if (name.Length != 0 && seen.Add(name))
+            names.Add(name);
+    }
+
+    private static List<string> NamesFor(ChatterNote? note, string opened, string alsoText)
+    {
+        var primary = note == null || note.Nick.Length == 0 ? opened : note.Nick;
+        if (alsoText.Trim().Length == 0)
+            return new List<string>();
+        var names = CleanNames(new[] { alsoText }, primary);
+        if (!opened.Equals(primary, StringComparison.OrdinalIgnoreCase)
+            && names.FindIndex(name => name.Equals(opened, StringComparison.OrdinalIgnoreCase)) < 0
+            && names.Count < 12)
+            names.Add(opened);
+        return names;
+    }
+
+    private static List<string> CleanNames(IEnumerable<string>? raw, string self)
+    {
+        var names = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (self.Length > 0)
+            seen.Add(self);
+        if (raw == null)
+            return names;
+        foreach (var item in raw)
+        {
+            foreach (var part in item.Split(new[] { ',', ';', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var name = Clean(part.Trim().TrimStart('@'));
+                if (name.Length == 0 || !seen.Add(name))
+                    continue;
+                names.Add(name);
+                if (names.Count == 12)
+                    return names;
+            }
+        }
+
+        return names;
     }
 
     private static void AddNick(string nick, ChatterNote note)

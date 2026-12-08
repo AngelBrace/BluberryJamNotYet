@@ -248,8 +248,27 @@ sealed class ChatMapPanel : VirtualizingPanel, IScrollInfo
                     AddInternalChild(child);
             }
             generator.PrepareItemContainer(child);
+            FitTimerRow(child);
             return child;
         }
+    }
+
+    // A timer line lives in a shared list sometimes. Only the chat that started it keeps the row.
+    void FitTimerRow(UIElement child)
+    {
+        if (child is not FrameworkElement element)
+            return;
+        var home = (element.DataContext as ChatMessage)?.TimerHome ?? "";
+        var show = true;
+        if (home.Length > 0)
+        {
+            var owner = ItemsControl.GetItemsOwner(this);
+            show = owner == null || owner.Name == home;
+        }
+
+        var next = show ? Visibility.Visible : Visibility.Collapsed;
+        if (element.Visibility != next)
+            element.Visibility = next;
     }
 
     void DropOutside(int first, int last)

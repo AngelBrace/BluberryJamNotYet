@@ -23,7 +23,8 @@ public partial class MainWindow
 
         if (IsInside(row, HighlightFeedList))
         {
-            if (FindMessage(row) is { } highlight)
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift
+                && FindMessage(row) is { } highlight)
                 ViewHighlight(highlight);
             e.Handled = true;
             return;

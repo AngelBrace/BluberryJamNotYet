@@ -18,6 +18,7 @@ public partial class MainWindow
     private DispatcherTimer? _ircRoomTimer;
     private DispatcherTimer? _ircSaveTimer;
     private readonly ObservableCollection<IrcNickLine> _ircNicks = new();
+    private readonly List<ChatMessage> _ircIgnoredRows = new();
     private bool _ircMonitor;
 
     private Task<string?> SayIrc(string text)
@@ -60,9 +61,6 @@ public partial class MainWindow
         IrcComposer.RecentProvider = () => _emoteRecent.ToList();
         IrcComposer.MentionProvider = () => _irc?.MentionNames() ?? Array.Empty<string>();
         IrcComposer.UsedEmote = NoteIrcEmote;
-        IrcComposer.IgnoredProvider = () => _ircIgnored.ToList();
-        IrcComposer.UnignoreRequested += UnignoreIrc;
-        IrcComposer.ShowIgnored(_ircIgnored);
         if (_ircRoomTimer == null)
         {
             _ircRoomTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -83,10 +81,13 @@ public partial class MainWindow
         IrcComposer.AppearanceChanged += defer => SyncGear(IrcComposer, defer);
         IrcComposer.ClearRequested += () =>
         {
+            RemoveTimerLines(msg => msg.TimerHome == TimerIrc);
             _ircRows.Clear();
             _ircNumber = 0;
             _ircWaiting = 0;
             ShowIrcLatest();
+            if (_showIrc)
+                ParkTwitchTimerLines();
         };
         TwitchIrcList.ItemsSource = _ircRows;
     }
@@ -168,6 +169,9 @@ public partial class MainWindow
         _irc.Stop();
         _ircEpoch++;
         var reset = !channel.Equals(previous, StringComparison.OrdinalIgnoreCase);
+        if (reset && previous.Length > 0)
+            _ircFillFloor = DateTime.Now;
+        StartIrcFill();
         ShowIrcChannel(channel, reload: true);
         HideIrcCode();
         SetIrcConnectLabel("Connect");
@@ -221,6 +225,20 @@ public partial class MainWindow
                     if (epoch != _ircEpoch || _appClosing)
                         return;
                     RefreshIrcNicks();
+                });
+            }
+            catch { /* the window is closing */ }
+        };
+        _irc.NamesList += () =>
+        {
+            var epoch = _ircEpoch;
+            try
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (epoch != _ircEpoch || _appClosing)
+                        return;
+                    ApplyOwnerFromNames();
                 });
             }
             catch { /* the window is closing */ }
@@ -295,6 +313,7 @@ public partial class MainWindow
         TwitchIrcLink.Text = text;
         if (link == IrcLink.On)
         {
+            FillIrcSoon(35000);
             HideIrcCode();
             if (_ircLogin == null)
                 SetIrcConnectLabel("Connect");
@@ -414,6 +433,11 @@ public partial class MainWindow
         }
 
         IrcComposer.ShowChatters(lines.Count(line => !line.Header));
+        if (_ircFreshPending && lines.Count > 0)
+        {
+            _ircFreshPending = false;
+            RefreshIrcRowsSoon(2000);
+        }
     }
 
     private static bool SameNick(IrcNickLine left, IrcNickLine right)
@@ -470,8 +494,15 @@ public partial class MainWindow
     {
         Dispatcher.BeginInvoke(() =>
         {
+            if (msg.NoticeType == "cheer")
+            {
+                HoldCheer(msg);
+                return;
+            }
             if (msg.IsSystemNotice && msg.Text.StartsWith("Title is now", StringComparison.Ordinal) && _highlightSounds)
                 Highlights.PlayStreamElementsChime();
+            if (msg.GiftEventTotal > 0)
+                RememberCommunityTotal(msg.CommunityGiftId, msg.NoticeNick, msg.GiftEventTotal);
             QueueLive(msg);
         });
     }
@@ -513,8 +544,10 @@ public partial class MainWindow
                     EventSubStatus.Text = "EventSub: waiting for " + code;
                 });
             }, CancellationToken.None);
-            EventSubStatus.Text = "EventSub: connected as " + cred.Login;
-            StatusText.Text = "EventSub connected as " + cred.Login + ".";
+            ShowEventSubStatus();
+            StatusText.Text = EventSubAuth.NeedsGrant(cred)
+                ? "EventSub connected as " + cred.Login + ". Click EventSub again so Twitch can grant the new permissions."
+                : "EventSub connected as " + cred.Login + ".";
             StartEventSub();
         }
         catch (Exception ex)
@@ -530,7 +563,9 @@ public partial class MainWindow
         var cred = EventSubAuth.Ready();
         EventSubStatus.Text = cred == null
             ? "EventSub: not connected."
-            : "EventSub: connected as " + cred.Login;
+            : EventSubAuth.NeedsGrant(cred)
+                ? "EventSub: connected as " + cred.Login + ". Click EventSub again so Twitch can grant the new permissions."
+                : "EventSub: connected as " + cred.Login;
     }
     private async void IrcConnect_Click(object sender, RoutedEventArgs e)
     {
@@ -622,6 +657,8 @@ public partial class MainWindow
         HighlightTab(IrcViewMonitor, monitor);
         if (monitor)
             ScrollIrcLogToEnd();
+        else
+            ShowHeldTimerLines();
     }
 
     private void ApplyNickColumn()
@@ -632,36 +669,290 @@ public partial class MainWindow
         RefreshIrcNicks();
     }
 
+    private bool ConfirmIgnore(string nick, DependencyObject? source)
+    {
+        nick = nick.Trim().TrimStart('@');
+        if (nick.Length == 0)
+            return false;
+        var dialog = new Window
+        {
+            Title = "Ignore",
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            Owner = WindowOf(source),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false
+        };
+        dialog.SetResourceReference(Window.BackgroundProperty, "ThemeWindow");
+        dialog.SetResourceReference(Window.ForegroundProperty, "ThemeText");
+        dialog.Resources = FloatTheme();
+        dialog.SourceInitialized += (_, _) => PaintTitleBar(dialog);
+        var text = new TextBlock
+        {
+            Text = "Do you want to ignore @" + nick + "?",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(16, 16, 16, 12),
+            FontSize = 14
+        };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "ThemeText");
+        var yes = new Button
+        {
+            Content = "Yes",
+            IsDefault = true,
+            MinWidth = 72,
+            Padding = new Thickness(16, 4, 16, 4),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        var no = new Button
+        {
+            Content = "No",
+            IsCancel = true,
+            MinWidth = 72,
+            Padding = new Thickness(16, 4, 16, 4)
+        };
+        yes.Click += (_, _) => dialog.DialogResult = true;
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(16, 0, 16, 16)
+        };
+        buttons.Children.Add(yes);
+        buttons.Children.Add(no);
+        var root = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(text);
+        dialog.Content = root;
+        return dialog.ShowDialog() == true;
+    }
+
     private void IgnoreIrc(ChatMessage msg)
     {
         var name = msg.Login.Length > 0 ? msg.Login.Trim() : (msg.User ?? "").Trim();
         if (name.Length == 0)
             return;
-        if (_ircIgnored.Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            return;
-        _ircIgnored.Add(name);
-        for (var i = _ircRows.Count - 1; i >= 0; i--)
+        RememberIrcIgnore(name);
+        StatusText.Text = name + ": IRC lines are hidden.";
+    }
+
+    // A local /ignore or /unignore. True means the line was consumed and must not be sent.
+    private bool TryHandleSlashIgnore(string? line)
+    {
+        if (!IsIgnoreCommand(line, out var unignore, out var nick))
+            return false;
+        if (nick.Length == 0)
         {
-            var row = _ircRows[i];
-            if (!IsIrcIgnored(row.Login, row.User))
-                continue;
-            _ircRows.RemoveAt(i);
+            StatusText.Text = (unignore ? "/unignore" : "/ignore") + " needs a nickname.";
+            return true;
         }
+
+        if (unignore)
+            UnignoreIrc(nick);
+        else
+        {
+            var stored = _ircIgnored.FirstOrDefault(item => item.Equals(nick, StringComparison.OrdinalIgnoreCase));
+            RememberIrcIgnore(nick);
+            StatusText.Text = (stored ?? nick) + ": IRC lines are hidden.";
+        }
+
+        return true;
+    }
+
+    private static bool IsIgnoreCommand(string? line, out bool unignore, out string nick)
+    {
+        unignore = false;
+        nick = "";
+        var text = (line ?? "").Trim();
+        if (text.Length == 0 || text[0] != '/')
+            return false;
+        var cut = 0;
+        while (cut < text.Length && !char.IsWhiteSpace(text[cut]))
+            cut++;
+        var cmd = text[..cut];
+        if (cmd.Equals("/unignore", StringComparison.OrdinalIgnoreCase))
+            unignore = true;
+        else if (!cmd.Equals("/ignore", StringComparison.OrdinalIgnoreCase))
+            return false;
+        nick = IgnoreToken(text[cut..]);
+        return true;
+    }
+
+    // The first word after the command, without a leading @. That is how the list stores a nick.
+    private static string IgnoreToken(string raw)
+    {
+        var text = (raw ?? "").Trim();
+        if (text.Length == 0)
+            return "";
+        var cut = 0;
+        while (cut < text.Length && !char.IsWhiteSpace(text[cut]))
+            cut++;
+        return text[..cut].Trim().TrimStart('@').Trim();
+    }
+
+    private static string IgnoreStored(string? raw) => (raw ?? "").Trim().TrimStart('@').Trim();
+
+    // Adds the nick, hides lines already on screen, and saves. False when there is no nick or they are already listed.
+    private bool RememberIrcIgnore(string name)
+    {
+        name = IgnoreStored(name);
+        if (name.Length == 0)
+            return false;
+        if (_ircIgnored.Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            HideIgnoredIrcRows();
+            return false;
+        }
+        _ircIgnored.Add(name);
+        HideIgnoredIrcRows();
         if (_saveReady)
             SaveFavoriteLists();
-        IrcComposer.ShowIgnored(_ircIgnored);
-        PracticeComposer.ShowIgnored(_ircIgnored);
-        StatusText.Text = $"Hiding {name} in Twitch IRC Chat.";
+        ShowIgnoreSetup();
+        return true;
     }
 
     private void UnignoreIrc(string name)
     {
-        _ircIgnored.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var shown = IgnoreStored(name);
+        if (shown.Length == 0)
+        {
+            StatusText.Text = "/unignore needs a nickname.";
+            return;
+        }
+
+        var stored = _ircIgnored.FirstOrDefault(item => item.Equals(shown, StringComparison.OrdinalIgnoreCase));
+        var removed = _ircIgnored.RemoveAll(item => item.Equals(shown, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0)
+        {
+            StatusText.Text = shown + " is not ignored.";
+            return;
+        }
+
         if (_saveReady)
             SaveFavoriteLists();
-        IrcComposer.ShowIgnored(_ircIgnored);
-        PracticeComposer.ShowIgnored(_ircIgnored);
-        StatusText.Text = $"{name} can show in Twitch IRC Chat again.";
+        ShowIgnoreSetup();
+        ShowIgnoredIrcRows();
+        RevealIrcFromLog(stored ?? shown);
+        StatusText.Text = (stored ?? shown) + ": IRC lines are showing again.";
+    }
+
+    private void IgnoreSetupClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ircIgnored.Count == 0)
+        {
+            ShowIgnoreSetup();
+            return;
+        }
+
+        _ircIgnored.Clear();
+        if (_saveReady)
+            SaveFavoriteLists();
+        ShowIgnoreSetup();
+        ShowIgnoredIrcRows();
+        RevealIrcFromLog(null);
+        StatusText.Text = "The ignore list is clear. IRC lines are showing again.";
+    }
+
+    private void HideIgnoredIrcRows()
+    {
+        var hid = false;
+        for (var i = _ircRows.Count - 1; i >= 0; i--)
+        {
+            var row = _ircRows[i];
+            if (row.TimerHome.Length > 0 || !IsIrcIgnored(row.Login, row.User))
+                continue;
+            _ircRows.RemoveAt(i);
+            _ircIgnoredRows.Add(row);
+            hid = true;
+        }
+
+        if (hid)
+            RenumberIrcRows();
+    }
+
+    private void ShowIgnoredIrcRows()
+    {
+        var shown = false;
+        for (var i = _ircIgnoredRows.Count - 1; i >= 0; i--)
+        {
+            var row = _ircIgnoredRows[i];
+            if (IsIrcIgnored(row.Login, row.User))
+                continue;
+            _ircIgnoredRows.RemoveAt(i);
+            if (_ircRows.Contains(row))
+                continue;
+            _ircRows.Insert(IrcRowIndex(row), row);
+            shown = true;
+        }
+
+        if (shown)
+            RenumberIrcRows();
+    }
+
+    // Lines that arrived while ignored were never put on screen. Read them back without reconnecting.
+    private void RevealIrcFromLog(string? onlyNick)
+    {
+        var channel = _irc?.Channel ?? "";
+        if (channel.Length == 0)
+            return;
+        var added = false;
+        foreach (var line in IrcLog.ReadChatHistory(channel, DateTime.Now))
+        {
+            if (onlyNick != null
+                && !onlyNick.Equals(line.Login, StringComparison.OrdinalIgnoreCase)
+                && !onlyNick.Equals(line.Display, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (IsIrcIgnored(line.Login, line.Display))
+                continue;
+            var before = _ircRows.Count;
+            AddIrcChat(line, live: false);
+            if (_ircRows.Count != before)
+                added = true;
+        }
+
+        if (added)
+            RenumberIrcRows();
+    }
+
+    private void ShowIgnoreSetup()
+    {
+        if (IgnoreSetup == null || IgnoreSetupList == null)
+            return;
+        IgnoreSetupList.Children.Clear();
+        if (_ircIgnored.Count == 0)
+        {
+            IgnoreSetup.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        IgnoreSetup.Visibility = Visibility.Visible;
+        foreach (var name in _ircIgnored)
+        {
+            var who = name;
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6), LastChildFill = true };
+            var button = new Button
+            {
+                Content = "Unignore",
+                Padding = new Thickness(12, 4, 12, 4),
+                MinWidth = 88,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "Show this person in the chat again. Lines already hidden stay hidden until you connect again."
+            };
+            DockPanel.SetDock(button, Dock.Right);
+            button.Click += (_, _) => UnignoreIrc(who);
+            var label = new TextBlock
+            {
+                Text = who,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 12, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeText");
+            row.Children.Add(button);
+            row.Children.Add(label);
+            IgnoreSetupList.Children.Add(row);
+        }
     }
 
     private void TwitchClientId_LostFocus(object sender, RoutedEventArgs e) => SaveFavoriteLists();

@@ -1,5 +1,7 @@
 # ForgetMeNot: Complete Architecture & User Guide
 
+This file describes an older Unity layout that talked to Chatty. The app you run is the Windows window in this folder. How ForgetMeNot works now is in [ReadMe.md](../ReadMe.md) and [ForgetMeNotGreetSystem.md](ForgetMeNotGreetSystem.md).
+
 **Version:** 1.0  
 **Target Platform:** Unity (.NET Framework 4.7.1, C# 9.0)  
 **Purpose:** Real-time Twitch chatter management for streamers

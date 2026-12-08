@@ -223,12 +223,22 @@
                 </Button.Template>
             </Button>
         </DataTemplate>
+        <DataTemplate x:Key="BerryPiece">
+            <Rectangle Width="{Binding ImageHeight}" Height="{Binding ImageHeight}" Margin="0,1,4,1"
+                       VerticalAlignment="Center" Fill="{Binding Foreground}" ToolTip="{Binding Tip}"
+                       Cursor="Hand" Tag="bluberry" MouseLeftButtonUp="Berry_Click">
+                <Rectangle.OpacityMask>
+                    <ImageBrush ImageSource="pack://application:,,,/Graphics/bluberry_icon.png" Stretch="Uniform"/>
+                </Rectangle.OpacityMask>
+            </Rectangle>
+        </DataTemplate>
         <local:PieceTemplates x:Key="PieceTemplates"
                               Word="{StaticResource WordPiece}"
                               ShadowWord="{StaticResource ShadowWordPiece}"
                               Picture="{StaticResource PicturePiece}"
                               Name="{StaticResource NamePiece}"
-                              Link="{StaticResource LinkPiece}"/>
+                              Link="{StaticResource LinkPiece}"
+                              Berry="{StaticResource BerryPiece}"/>
         <DataTemplate x:Key="ChatRow">
             <Border Margin="{Binding RowGap}" Padding="{DynamicResource MessagePad}" CornerRadius="6" Background="{Binding Background}"
                     BorderBrush="{Binding RowBorder}" BorderThickness="{Binding RowEdge}"
@@ -266,45 +276,46 @@
                     Background="{DynamicResource ThemeBar}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1">
                 <StackPanel>
                     <DockPanel LastChildFill="True">
-                        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Badges}" VerticalAlignment="Center">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Image Width="18" Height="18" Margin="4,0,0,0" Stretch="Uniform" ToolTip="{Binding Alt}" Source="{Binding Src}">
-                                        <Image.Style>
-                                            <Style TargetType="Image">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Src}" Value="">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Image.Style>
-                                    </Image>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="{Binding Nick}" Click="PersonNote_Click" HorizontalAlignment="Left"
-                                Background="Transparent" BorderThickness="0" Padding="0" FontWeight="SemiBold" Cursor="Hand"
-                                ToolTip="Edit the note for this person.">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                    <Setter Property="Foreground" Value="{DynamicResource ThemeInk}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasColor}" Value="True">
-                                            <Setter Property="Foreground" Value="{Binding NameBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ItemsControl ItemsSource="{Binding Badges}" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Image Width="18" Height="18" Margin="4,0,0,0" Stretch="Uniform" ToolTip="{Binding Alt}" Source="{Binding Src}">
+                                            <Image.Style>
+                                                <Style TargetType="Image">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Src}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Image.Style>
+                                        </Image>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Rectangle Width="16" Height="16" Margin="8,0,0,0" VerticalAlignment="Center" Fill="{Binding BerryBrush}" ToolTip="Bluberry Messages">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="pack://application:,,,/Graphics/bluberry_icon.png" Stretch="Uniform"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding BerryBrush}"/>
+                            <Button Content="{Binding Nick}" Click="PersonNote_Click" HorizontalAlignment="Left"
+                                    Background="Transparent" BorderThickness="0" Padding="0" FontWeight="SemiBold" Cursor="Hand"
+                                    Foreground="{Binding BerryBrush}"
+                                    ToolTip="Edit the note for this person."/>
+                        </StackPanel>
                     </DockPanel>
-                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding BerryLabel}" Foreground="{Binding BerryBrush}" FontSize="12" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Text}" Foreground="{DynamicResource ThemeText}" TextWrapping="Wrap" Margin="0,4,0,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -341,7 +352,7 @@
                     PreviewMouseLeftButtonDown="ForgetName_Down" PreviewMouseMove="ForgetName_Move"
                     PreviewMouseLeftButtonUp="ForgetName_Up"
                     PreviewMouseRightButtonUp="ForgetName_RightClick"
-                    ToolTip="Right-click adds @name to the line. Drag moves the one button. Swipe left brings blue or grey back to green, and magenta back to blue. Swipe right removes a blue name.">
+                    ToolTip="Right-click adds @name to the line. Hold Shift and right-click to open the name menu. Drag moves the one button. Swipe left brings blue or grey back to green, and magenta back to blue. Swipe right removes a blue name.">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
@@ -528,6 +539,9 @@
                 <DockPanel>
                     <Border x:Name="LogTools" DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
                         <DockPanel LastChildFill="True">
+                            <Button Content="⚙" Tag="messages" Click="PanelGear_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0" Margin="4,0,0,0"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe UI Symbol"
+                                    AutomationProperties.Name="Messages settings" ToolTip="Font and row height for Messages."/>
 <Button Content="▲" AutomationProperties.Name="Previous match" DockPanel.Dock="Right" Click="SearchPrevious_Click" Padding="10,4" Margin="4,0,0,0" ToolTip="Previous match"/>
                             <Button Content="▼" AutomationProperties.Name="Next match" DockPanel.Dock="Right" Click="SearchNext_Click" Padding="10,4" Margin="4,0,0,0" ToolTip="Next match"/>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="0,0,12,0">
@@ -576,6 +590,9 @@
                 <Border x:Name="HighlightBar" DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
                     <StackPanel>
                         <DockPanel LastChildFill="True">
+                            <Button Content="⚙" Tag="highlights" Click="PanelGear_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0" Margin="8,0,0,4"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe UI Symbol"
+                                    AutomationProperties.Name="Highlights settings" ToolTip="Font and row height for Highlights."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightFloatClose" Content="X" AutomationProperties.Name="Close panel" Tag="highlights" DockPanel.Dock="Right" Click="FloatClose_Click" Padding="10,4" Margin="12,0,0,4" Visibility="Collapsed"
                                     ToolTip="Close this window and dock the panel back in BluberryJam."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightDesktop" Content="Desktop" DockPanel.Dock="Right" Click="Desktop_Click" Padding="10,4" Margin="8,0,0,4" Visibility="Collapsed"
@@ -591,7 +608,7 @@
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeMe" Content="Me" Tag="me" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
                                     ToolTip="Lines that mention or reply to your Me name from Setup."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeSystem" Content="System" Tag="system" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
-                                    ToolTip="System lines, such as redeems. Subs and gifts are on Gifts/Subs."/>
+                                    ToolTip="Stream online, offline, title changes, and other notices. Redeems, raids, bits, announcements, and moderation have their own tabs. Subs and gifts are on Gifts/Subs."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeStreamElements" Content="StreamElements" Tag="streamelements" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
                                     ToolTip="Lines from StreamElements."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeGreetings" Content="Greetings" Tag="greetings" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
@@ -599,12 +616,59 @@
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModePartings" Content="Partings" Tag="partings" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeGifts" Content="Gifts/Subs" Tag="gifts" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
-                                    ToolTip="Subs and gifts, shown as the System line, one for each person. One gift or many from the same person is one line. A community gift keeps the line that says they are gifting. A waiting reply name stays orange until you click it."/>
+                                    ToolTip="Subs and gifts, shown as the System line, one for each person. One gift or many from the same person is one line. A community gift keeps the line that says they are gifting. A waiting reply name stays orange until you click it. Hold Shift and click to clear it."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeLinks" Content="Links" Tag="links" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
                                     ToolTip="Links people posted. Click one to open it in the browser. Hold Shift and right-click to remove it."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeRedeems" Content="Redeems" Tag="redeems" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Channel point redeems. A reward that also posts chat still shows there."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeRaids" Content="Raids" Tag="raids" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Raids, with the viewer count when Twitch sends it."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeBits" Content="Bits" Tag="bits" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Cheers. One cheer is one line."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeAnnouncements" Content="Announcements" Tag="announcements" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Channel announcements."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeModeration" Content="Moderation" Tag="moderation" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Deleted messages, a user's messages cleared, and chat cleared. Chat itself still updates."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeFollows" Content="Follows" Tag="follows" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="New followers."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModePolls" Content="Polls" Tag="polls" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Polls starting, updating, and ending."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModePredictions" Content="Predictions" Tag="predictions" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Predictions starting, updating, locking, and ending."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeHype" Content="Hype Train" Tag="hypetrain" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Hype Train level and progress."/>
+                            <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeTimers" Content="Timers" Tag="timers" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
+                                    ToolTip="Timers. Type a name and a time in the box, or use /timer in a send box. Shift+right-click a timer to cancel it."/>
                             </WrapPanel>
                         </DockPanel>
                         <TextBlock x:Name="HighlightFeedStatus" Text="Lines that matched a highlight today." Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,6,0,0"/>
+                        <StackPanel x:Name="LinkFilters" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
+                            <CheckBox x:Name="LinkShowStreamElements" Content="StreamElements" Tag="streamelements" Margin="0,0,12,0" IsChecked="True"
+                                      Foreground="{DynamicResource ThemeText}" Click="LinkFilter_Click" ToolTip="Links that StreamElements posted."/>
+                            <CheckBox x:Name="LinkShowGif" Content="GIF" Tag="gif" Margin="0,0,12,0" IsChecked="True"
+                                      Foreground="{DynamicResource ThemeText}" Click="LinkFilter_Click" ToolTip="Links that end in .gif."/>
+                            <CheckBox x:Name="LinkShowJpg" Content="JPG" Tag="jpg" Margin="0,0,12,0" IsChecked="True"
+                                      Foreground="{DynamicResource ThemeText}" Click="LinkFilter_Click" ToolTip="Links that end in .jpg or .jpeg."/>
+                            <CheckBox x:Name="LinkShowPng" Content="PNG" Tag="png" IsChecked="True"
+                                      Foreground="{DynamicResource ThemeText}" Click="LinkFilter_Click" ToolTip="Links that end in .png."/>
+                            <Grid Width="180" Margin="16,0,0,0" VerticalAlignment="Center">
+                                <TextBox x:Name="LinkNickSearch" Height="26" VerticalContentAlignment="Center" Padding="6,0"
+                                         ToolTip="Find a nickname" TextChanged="LinkNickSearch_Changed"/>
+                                <TextBlock Text="Search Nickname" FontStyle="Italic" Opacity="0.55" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource ThemeMuted}" IsHitTestVisible="False" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=LinkNickSearch}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <DockPanel>
@@ -614,6 +678,44 @@
                     <Grid>
                         <ItemsControl x:Name="HighlightFeedList" Style="{StaticResource BottomChatList}"/>
                         <ItemsControl x:Name="LinkList" Style="{StaticResource VirtualChatList}" ItemTemplate="{StaticResource LinkRow}" Visibility="Collapsed"/>
+                        <DockPanel x:Name="TimerHost" Visibility="Collapsed" Background="Transparent">
+                            <Border DockPanel.Dock="Bottom" Background="{DynamicResource ThemeWindow}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="0,1,0,0" Padding="12,8,12,10">
+                                <DockPanel>
+                                    <Button x:Name="TimerAdd" DockPanel.Dock="Right" Content="Add" Click="TimerAdd_Click" Margin="8,0,0,0"
+                                            Background="#9146FF" Foreground="White" BorderThickness="0" FontWeight="Bold" Padding="16,6"
+                                            ToolTip="Create this timer. Enter does the same. This does not send chat."/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Button Content="✦" AutomationProperties.Name="Custom buttons" Tag="{Binding ElementName=TimerBox}" Click="ReplyDiamond_Click" Height="26" MinWidth="30" Padding="6,0"
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Custom buttons."/>
+                                        <Button Content="⚡" AutomationProperties.Name="Quick emotes" Tag="{Binding ElementName=TimerBox}" Click="ReplyQuick_Click" Height="26" MinWidth="30" Padding="6,0"
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Quick emotes."/>
+                                        <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=TimerBox}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
+                                        <Button Content="☺" AutomationProperties.Name="Emote catalog" Tag="{Binding ElementName=TimerBox}" Click="ReplyCatalog_Click" Height="26" MinWidth="30" Padding="6,0"
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Emotes, emoji, and ASCII."/>
+                                    </StackPanel>
+                                    <Border CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource ThemeBorder}"
+                                            Background="{DynamicResource ThemeBar}" Padding="10,4">
+                                        <Grid>
+                                            <TextBox x:Name="TimerBox" MinHeight="28" VerticalContentAlignment="Center" Padding="0,4"
+                                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                     CaretBrush="{DynamicResource ThemeText}" FontSize="14"
+                                                     ToolTip="Type a timer, like Popcorn 2:30, 30, or 3:30:30. Enter creates it and does not send chat. One word is the name. A single number is minutes, two parts are minutes and seconds, and three parts are hours, minutes, and seconds."
+                                                     TextChanged="TimerBox_Changed" KeyDown="TimerBox_KeyDown"/>
+                                            <TextBlock x:Name="TimerHint" Text="Popcorn 2:30" Margin="2,0,0,0" IsHitTestVisible="False"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource ThemeMuted}" FontSize="14"/>
+                                        </Grid>
+                                    </Border>
+                                </DockPanel>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8,12,8" Background="Transparent">
+                                <StackPanel x:Name="TimerButtons"/>
+                            </ScrollViewer>
+                        </DockPanel>
                     </Grid>
                 </DockPanel>
             </DockPanel>
@@ -642,10 +744,6 @@
                                 </Button>
                                 <Button Height="26" VerticalAlignment="Center" x:Name="ForgetHelloMode" Content="Hello" Tag="hello" Click="ForgetMode_Click" Margin="0,0,4,0" Padding="10,4"/>
                                 <Button Height="26" VerticalAlignment="Center" x:Name="ForgetGoodbyeMode" Content="Goodbye" Tag="goodbye" Click="ForgetMode_Click" Padding="10,4"/>
-                                <CheckBox x:Name="ForgetCopyToChats" Content="Fill chats" Margin="12,0,0,0" VerticalAlignment="Center"
-                                          Foreground="{DynamicResource ThemeText}"
-                                          Checked="ForgetCopyToChats_Changed" Unchecked="ForgetCopyToChats_Changed"
-                                          ToolTip="Copy also puts this line in the BluberryJam box and the Twitch IRC box. Enter sends it there."/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" x:Name="ForgetUnique" Text="Chatters 0/0" Foreground="{DynamicResource ThemeMuted}" FontSize="12"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="NoWrap" Margin="12,0"/>
@@ -683,6 +781,14 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
+                            <CheckBox x:Name="ForgetCopyToChats" Content="Fill chats" Margin="12,0,0,0" VerticalAlignment="Center"
+                                      Foreground="{DynamicResource ThemeText}"
+                                      Checked="ForgetCopyToChats_Changed" Unchecked="ForgetCopyToChats_Changed"
+                                      ToolTip="Copy also puts this line in the BluberryJam box and the Twitch IRC box."/>
+                            <CheckBox x:Name="ForgetEnterMode" Content="Copy/Enter" Margin="12,0,0,0" VerticalAlignment="Center"
+                                      Foreground="{DynamicResource ThemeText}"
+                                      Checked="ForgetEnterMode_Changed" Unchecked="ForgetEnterMode_Changed"
+                                      ToolTip="Turn this on and the green Copy button becomes Enter. Enter sends the line to the open chat."/>
                         </DockPanel>
                         <Grid DockPanel.Dock="Top" Margin="0,8,0,0">
                             <Grid.ColumnDefinitions>
@@ -722,12 +828,12 @@
                                         Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                         FontSize="16" FontFamily="Segoe UI Symbol" Click="ForgetButtons_Click"
                                         ToolTip="Custom buttons. The popup stays open so you can click them as many times as you want."/>
-                                <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=ForgetLine}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
-                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
-                                        FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                                 <Button Content="⚡" AutomationProperties.Name="Quick emotes" Tag="{Binding ElementName=ForgetLine}" Click="ReplyQuick_Click" Height="26" MinWidth="30" Padding="6,0"
                                         Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                         FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Quick emotes."/>
+                                <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=ForgetLine}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                        FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                                 <Button Content="☺" AutomationProperties.Name="Emote catalog" Tag="{Binding ElementName=ForgetLine}" Click="ReplyCatalog_Click" Height="26" MinWidth="30" Padding="6,0"
                                         Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                         FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Emotes, emoji, and ASCII."/>
@@ -807,7 +913,7 @@
                         <Button x:Name="ScratchCopied" Content="Copied" Tag="copied" Click="ScratchView_Click" Margin="0,0,4,0" Padding="10,4"
                                 ToolTip="Lines you copied. Delete works only here."/>
                         <Button x:Name="ScratchNotes" Content="Notes" Tag="notes" Click="ScratchView_Click" Padding="10,4"
-                                ToolTip="People BluberryJam has seen, with their badges, color, and note. Click a nickname to edit the note."/>
+                                ToolTip="One note for each person. Click a nickname to edit the note, Friend, Nice, Naughty, and also known as."/>
                     </StackPanel>
                 </Border>
                 <Grid>
@@ -815,6 +921,9 @@
                         <local:IrcCompose x:Name="PracticeComposer" DockPanel.Dock="Bottom"/>
                         <Grid>
                             <ItemsControl x:Name="PracticeList" Style="{StaticResource BottomChatList}"/>
+                            <Button x:Name="NoRoomClear" Content="Clear chat" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Margin="12" Padding="10,4" Click="NoRoomClear_Click"
+                                    ToolTip="Clear the No Room list. Nothing is sent."/>
                             <TextBox x:Name="PracticePad" Visibility="Collapsed"
                                      AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
                                      VerticalScrollBarVisibility="Auto" BorderThickness="0"
@@ -829,6 +938,9 @@
                     <DockPanel x:Name="CopiedPage" Visibility="Collapsed" Background="{DynamicResource ThemeWindow}">
                         <Border x:Name="CopiedBar" DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
                             <DockPanel LastChildFill="True">
+                                <Button Content="⚙" Tag="copied" Click="PanelGear_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0" Margin="8,0,0,0"
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe UI Symbol"
+                                        AutomationProperties.Name="Copied settings" ToolTip="Font and row height for Copied."/>
                                 <Button Content="Copy all" DockPanel.Dock="Right" Click="CopyAll_Click" Padding="10,4"/>
                                 <TextBlock Text="Copied" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </DockPanel>
@@ -837,7 +949,18 @@
                     </DockPanel>
                     <DockPanel x:Name="NotesPage" Visibility="Collapsed" Background="{DynamicResource ThemeWindow}">
                         <Border DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
-                            <TextBlock x:Name="NotesStatus" Text="No one here yet. People appear as they speak." Foreground="{DynamicResource ThemeMuted}" FontSize="12"/>
+                            <DockPanel LastChildFill="True">
+                                <Button Content="⚙" Tag="notes" Click="PanelGear_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0" Margin="8,0,0,0"
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe UI Symbol"
+                                        AutomationProperties.Name="Notes settings" ToolTip="Font and row height for Notes."/>
+                                <TextBox x:Name="NotesFilter" DockPanel.Dock="Left" Width="160" Height="26" Margin="0,0,8,0" Padding="6,2"
+                                         VerticalContentAlignment="Center"
+                                         Background="{DynamicResource ThemeWindow}" Foreground="{DynamicResource ThemeText}"
+                                         BorderBrush="{DynamicResource ThemeBorder}" CaretBrush="{DynamicResource ThemeText}"
+                                         ToolTip="Find a nick, a login, or an also-known name."
+                                         TextChanged="NotesFilter_Changed"/>
+                                <TextBlock x:Name="NotesStatus" Text="No one here yet. People appear as they speak." Foreground="{DynamicResource ThemeMuted}" FontSize="12" VerticalAlignment="Center"/>
+                            </DockPanel>
                         </Border>
                         <ItemsControl x:Name="NotesList" Style="{StaticResource VirtualChatList}" ItemTemplate="{StaticResource PersonCard}"/>
                     </DockPanel>
@@ -847,7 +970,12 @@
             <DockPanel x:Name="LogViewerPage" Visibility="Collapsed" Background="{DynamicResource ThemeWindow}" Panel.ZIndex="1">
                 <Border x:Name="LogViewerBar" DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
                     <StackPanel>
-                        <TextBlock x:Name="LogViewerTitle" Text="LogViewer" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold"/>
+                        <DockPanel LastChildFill="True">
+                            <Button Content="⚙" Tag="log" Click="PanelGear_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe UI Symbol"
+                                    AutomationProperties.Name="LogViewer settings" ToolTip="Font and row height for LogViewer."/>
+                            <TextBlock x:Name="LogViewerTitle" Text="LogViewer" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <DockPanel Margin="0,6,0,0">
                             <TextBlock Text="Saved log. This is not live chat." DockPanel.Dock="Right" Foreground="{DynamicResource ThemeMuted}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
                             <StackPanel Orientation="Horizontal">
@@ -915,12 +1043,12 @@
                                         <Button Content="✦" AutomationProperties.Name="Custom buttons" Tag="{Binding ElementName=DuoTwitchBox}" Click="ReplyDiamond_Click" Width="32" Height="32" Margin="0,0,2,0"
                                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                                 FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Custom buttons."/>
-                                        <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=DuoTwitchBox}" Click="ReplyFave_Click" Width="32" Height="32" Margin="0,0,2,0"
-                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
-                                                FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                                         <Button Content="⚡" AutomationProperties.Name="Quick emotes" Tag="{Binding ElementName=DuoTwitchBox}" Click="ReplyQuick_Click" Width="32" Height="32" Margin="0,0,2,0"
                                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                                 FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Quick emotes."/>
+                                        <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=DuoTwitchBox}" Click="ReplyFave_Click" Width="32" Height="32" Margin="0,0,2,0"
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                                         <Button x:Name="DuoEmoteBtn" Content="☺ Emotes" Height="32" Padding="8,0" Margin="0,0,4,0"
                                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                                 FontSize="12" FontFamily="Segoe UI Symbol" Click="DuoEmotes_Click" ToolTip="Emotes, emoji, and ASCII."/>
@@ -1105,8 +1233,49 @@
                 </Grid>
             </DockPanel>
 
+            <DockPanel x:Name="WebPage" Visibility="Collapsed" Background="{DynamicResource ThemeWindow}" Panel.ZIndex="1">
+                <Border x:Name="WebBar" DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
+                    <DockPanel LastChildFill="True">
+                        <Button x:Name="WebBack" Content="Back" DockPanel.Dock="Left" Click="BrowserBack_Click" Padding="10,4" Margin="0,0,4,0" IsEnabled="False"/>
+                        <Button x:Name="WebForward" Content="Forward" DockPanel.Dock="Left" Click="BrowserForward_Click" Padding="10,4" Margin="0,0,4,0" IsEnabled="False"/>
+                        <Button Content="Reload" DockPanel.Dock="Left" Click="BrowserReload_Click" Padding="10,4" Margin="0,0,4,0"/>
+                        <Button Content="Home" DockPanel.Dock="Left" Click="BrowserHome_Click" Padding="10,4" Margin="0,0,8,0"/>
+                        <Button x:Name="WebFloatClose" Content="X" AutomationProperties.Name="Close panel" Tag="web" DockPanel.Dock="Right" Click="FloatClose_Click" Padding="10,4" Margin="4,0,0,0" Visibility="Collapsed"
+                                ToolTip="Close this window and dock the panel back in BluberryJam."/>
+                        <Button x:Name="WebDesktop" Content="Desktop" DockPanel.Dock="Right" Click="Desktop_Click" Padding="10,4" Margin="4,0,0,0" Visibility="Collapsed"/>
+                        <Button x:Name="WebPopOut" Content="Pop out" DockPanel.Dock="Right" Click="BrowserPopOut_Click" Padding="10,4" Margin="4,0,0,0"/>
+                        <Button Content="Extensions" DockPanel.Dock="Right" Click="BrowserExtensions_Click" Padding="10,4" Margin="4,0,0,0"/>
+                        <Button Content="History" DockPanel.Dock="Right" Click="BrowserHistory_Click" Padding="10,4" Margin="4,0,0,0"/>
+                        <Button Content="Bookmarks" DockPanel.Dock="Right" Click="BrowserBookmarks_Click" Padding="10,4" Margin="4,0,0,0"/>
+                        <Button Content="Go" DockPanel.Dock="Right" Click="BrowserGo_Click" Padding="12,4" Margin="8,0,0,0"/>
+                        <TextBox x:Name="WebAddress" Height="26" VerticalContentAlignment="Center" Padding="6,0"
+                                 ToolTip="Type a web address or words to search, then press Enter."
+                                 KeyDown="BrowserAddress_KeyDown" GotKeyboardFocus="BrowserAddress_GotFocus"/>
+                    </DockPanel>
+                </Border>
+                <Border DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,0,8,6">
+                    <DockPanel>
+                        <Button Content="New" DockPanel.Dock="Right" Click="BrowserNew_Click" Padding="10,4" Margin="8,0,0,0"
+                                ToolTip="Open another browser tab."/>
+                        <StackPanel x:Name="WebTabRow" Orientation="Horizontal"/>
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="WebHost">
+                    <TextBlock x:Name="WebEmpty" Text="No page yet." Foreground="{DynamicResource ThemeMuted}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+            </DockPanel>
+
             <ScrollViewer x:Name="SetupPage" Visibility="Collapsed" Panel.ZIndex="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource ThemeWindow}" SizeChanged="SetupPage_SizeChanged">
                 <StackPanel x:Name="SetupBody" Margin="16" HorizontalAlignment="Center" MaxWidth="760">
+                    <StackPanel x:Name="IgnoreSetup" Visibility="Collapsed">
+                        <TextBlock Text="Ignore list" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                        <TextBlock Text="These are IRC ignores." Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <StackPanel x:Name="IgnoreSetupList"/>
+                        <Button Content="Clear" Click="IgnoreSetupClear_Click" Padding="12,4" HorizontalAlignment="Left" Margin="0,2,0,8"
+                                ToolTip="Remove everyone from the ignore list. Lines already hidden stay hidden until you connect again."/>
+                        <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,4,0,12"/>
+                    </StackPanel>
                     <TextBlock Text="Setup" Foreground="{DynamicResource ThemeText}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,2"/>
                     <TextBlock Text="BluberryJam 1.0" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,16"/>
                     <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,4,0,12"/>
@@ -1141,8 +1310,10 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
                         <Button Content="Open" Click="OpenSavedLog_Click" Padding="12,4" Margin="0,0,8,0"
                                 ToolTip="Open the selected day as LogViewer. The tab shows the date so it is not the live log."/>
-                        <Button Content="Open folder" Click="OpenLogsFolder_Click" Padding="12,4"
+                        <Button Content="Open folder" Click="OpenLogsFolder_Click" Padding="12,4" Margin="0,0,8,0"
                                 ToolTip="Open Documents\BluberryJam\Logs in File Explorer. Read a .txt file in your own editor."/>
+                        <Button Content="Open error log" Click="OpenErrorLog_Click" Padding="12,4"
+                                ToolTip="Open Documents\BluberryJam\BluberryJam-error.log. It starts empty each time BluberryJam opens, so it only holds this session."/>
                     </StackPanel>
                     <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,8,0,12"/>
 
@@ -1333,7 +1504,7 @@
                     <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,8,0,12"/>
                     <StackPanel x:Name="EventSubSetup" Margin="0,0,0,12">
                         <TextBlock Text="Twitch chat" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,0,0,2"/>
-                        <TextBlock Text="EventSub is the chat BluberryJam shows. Paste the client id from your Twitch app, then click EventSub."
+                        <TextBlock Text="EventSub is the chat BluberryJam shows. Paste the client id from your Twitch app, then click EventSub. Click EventSub again so Twitch can grant redeems, follows, polls, predictions, hype trains, and bits."
                                    Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
                         <TextBlock Text="Twitch client id" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,4"/>
                         <StackPanel Orientation="Horizontal">
@@ -1341,7 +1512,7 @@
                                      ToolTip="From your Twitch application at dev.twitch.tv."
                                      LostFocus="TwitchClientId_LostFocus"/>
                             <Button x:Name="EventSubConnect" Content="EventSub" Click="EventSubConnect_Click" Padding="12,4" Margin="8,0,0,0"
-                                    ToolTip="Connect Twitch for EventSub chat (user:read:chat)."/>
+                                    ToolTip="Connect Twitch for EventSub chat. Click again so Twitch can grant the new permissions."/>
                         </StackPanel>
                         <TextBlock x:Name="EventSubStatus" Text="EventSub: not connected."
                                    Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -1455,7 +1626,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="Also known as" Foreground="{DynamicResource ThemeMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="AlsoKnownBox" Width="220" Height="26" VerticalContentAlignment="Center" Padding="6,0"
-                                 ToolTip="Other names people call you. Comma-separated. These count as Me in Highlights."
+                                 ToolTip="Other names people call you, written like a Twitch message: @nick @nick. A space or a comma separates each one. These count as Me in Highlights."
                                  LostFocus="AlsoKnown_LostFocus"/>
                     </StackPanel>
                     <CheckBox x:Name="WordCountToggle" Content="Show word count on message buttons" IsChecked="False"
@@ -1478,6 +1649,27 @@
                                  ToolTip="Comma-separated. A goodbye with no @name goes to Partings."
                                  LostFocus="ForgetGreetingWords_LostFocus"/>
                     </DockPanel>
+                    <TextBlock Text="Bluberry Messages" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,4,0,2"/>
+                    <TextBlock Text="One line each. A color word alone moves that person. Any other line is the reply, and @nickname becomes their name. The berry beside a timestamp opens that person's color."
+                               Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="BluberryAutoBtn" Content="Auto send" Tag="auto" Click="BluberrySendMode_Click" Padding="12,4" Margin="0,0,8,0"
+                                ToolTip="Tapping a line sends it."/>
+                        <Button x:Name="BluberryFillBtn" Content="Autofill" Tag="fill" Click="BluberrySendMode_Click" Padding="12,4"
+                                ToolTip="Tapping a line puts it in the send box."/>
+                    </StackPanel>
+                    <TextBlock Text="Green" Foreground="#33CC33" Margin="0,0,0,2"/>
+                    <TextBox x:Name="BluberryGreenLines" AcceptsReturn="True" Height="72" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             Margin="0,0,0,6" LostFocus="BluberryLines_LostFocus"/>
+                    <TextBlock Text="Blue" Foreground="#3366FF" Margin="0,0,0,2"/>
+                    <TextBox x:Name="BluberryBlueLines" AcceptsReturn="True" Height="72" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             Margin="0,0,0,6" LostFocus="BluberryLines_LostFocus"/>
+                    <TextBlock Text="Magenta" Foreground="#FF20FF" Margin="0,0,0,2"/>
+                    <TextBox x:Name="BluberryMagentaLines" AcceptsReturn="True" Height="72" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             Margin="0,0,0,6" LostFocus="BluberryLines_LostFocus"/>
+                    <TextBlock Text="Grey" Foreground="#8C8C94" Margin="0,0,0,2"/>
+                    <TextBox x:Name="BluberryGreyLines" AcceptsReturn="True" Height="52" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             Margin="0,0,0,8" LostFocus="BluberryLines_LostFocus"/>
                     <TextBlock Text="Green arrivals, blue chatters, magenta parted, grey unknowns. Hello and goodbye words move the names. Set the hour on the ForgetMeNot panel. Hover a control for the details."
                                Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,8,0,12"/>
@@ -1487,12 +1679,12 @@
                             <Button Content="✦" AutomationProperties.Name="Custom buttons" Tag="{Binding ElementName=SupportReplyBox}" Click="ReplyDiamond_Click" Height="26" MinWidth="30" Padding="6,0"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                     FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Custom buttons."/>
-                            <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=SupportReplyBox}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
-                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
-                                    FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                             <Button Content="⚡" AutomationProperties.Name="Quick emotes" Tag="{Binding ElementName=SupportReplyBox}" Click="ReplyQuick_Click" Height="26" MinWidth="30" Padding="6,0"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                     FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Quick emotes."/>
+                            <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=SupportReplyBox}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                    FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                             <Button Content="☺" AutomationProperties.Name="Emote catalog" Tag="{Binding ElementName=SupportReplyBox}" Click="ReplyCatalog_Click" Height="26" MinWidth="30" Padding="6,0"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                     FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Emotes, emoji, and ASCII."/>
@@ -1510,12 +1702,12 @@
                             <Button Content="✦" AutomationProperties.Name="Custom buttons" Tag="{Binding ElementName=TipReplyBox}" Click="ReplyDiamond_Click" Height="26" MinWidth="30" Padding="6,0"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                     FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Custom buttons."/>
-                            <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=TipReplyBox}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
-                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
-                                    FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                             <Button Content="⚡" AutomationProperties.Name="Quick emotes" Tag="{Binding ElementName=TipReplyBox}" Click="ReplyQuick_Click" Height="26" MinWidth="30" Padding="6,0"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                     FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Quick emotes."/>
+                            <Button Content="★" AutomationProperties.Name="Favorite emotes" Tag="{Binding ElementName=TipReplyBox}" Click="ReplyFave_Click" Height="26" MinWidth="30" Padding="6,0"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                    FontSize="12" FontFamily="Segoe UI Symbol" ToolTip="Fave emotes."/>
                             <Button Content="☺" AutomationProperties.Name="Emote catalog" Tag="{Binding ElementName=TipReplyBox}" Click="ReplyCatalog_Click" Height="26" MinWidth="30" Padding="6,0"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                     FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Emotes, emoji, and ASCII."/>
@@ -1526,6 +1718,18 @@
                     </DockPanel>
                     <TextBlock Text="A StreamElements line that says just tipped adds a button named for the person before those words. Click it and the tip reply goes in the BluberryJam line, with @nick as the tipper. When the IRC line was last used, it goes there instead. ✦, ★, ⚡, and ☺ put text or an emote in the reply. A blank reply is ignored."
                                Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,8,0,12"/>
+                    <TextBlock Text="Gifts/Subs quick replies" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                    <TextBlock Text="Stored for the phone's orange gift button. One row per line. @ or @nickname is that person. Highlights gift buttons here stay as they are."
+                               Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="GiftAutoBtn" Content="Auto send" Tag="auto" Click="GiftSendMode_Click" Padding="12,4" Margin="0,0,8,0"
+                                ToolTip="Tapping a line sends it."/>
+                        <Button x:Name="GiftFillBtn" Content="Autofill" Tag="fill" Click="GiftSendMode_Click" Padding="12,4"
+                                ToolTip="Tapping a line puts it in the send box."/>
+                    </StackPanel>
+                    <TextBox x:Name="GiftQuickLines" AcceptsReturn="True" Height="64" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             Margin="0,0,0,8" LostFocus="GiftQuick_LostFocus"/>
                     <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,8,0,12"/>
                     <DockPanel Margin="0,0,0,4" LastChildFill="True">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -1896,5 +2100,32 @@
                            Foreground="{DynamicResource ThemeMuted}"/>
             </Grid>
         </Border>
+        <Popup x:Name="PanelGearPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border Background="{DynamicResource ThemeWindow}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" Padding="14" Width="320" CornerRadius="8">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Close" Click="PanelGearClose_Click" Padding="8,2"/>
+                        <TextBlock x:Name="PanelGearTitle" Text="Panel Settings" FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Border Background="{DynamicResource ThemeBar}" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="PanelSampleName" Text="Kappa" Foreground="#9146FF" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PanelSampleText" Text=": Hi there!" Foreground="{DynamicResource ThemeText}" FontSize="14" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock x:Name="PanelFontLabel" DockPanel.Dock="Right" Text="14" Foreground="{DynamicResource ThemeMuted}" FontSize="12"/>
+                        <TextBlock Text="Font Size" Foreground="{DynamicResource ThemeText}"/>
+                    </DockPanel>
+                    <Slider x:Name="PanelFontSlider" Minimum="0" Maximum="11" Value="4" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,0,0,10" ValueChanged="PanelGearSlider_Changed"/>
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock x:Name="PanelHeightLabel" DockPanel.Dock="Right" Text="8" Foreground="{DynamicResource ThemeMuted}" FontSize="12"/>
+                        <TextBlock Text="Row Height" Foreground="{DynamicResource ThemeText}"/>
+                    </DockPanel>
+                    <Slider x:Name="PanelHeightSlider" Minimum="0" Maximum="12" Value="4" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="PanelGearSlider_Changed"/>
+                    <Button Content="Use Setup size" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="10,4" Click="PanelGearReset_Click"/>
+                </StackPanel>
+            </Border>
+        </Popup>
     </Grid>
 </Window>

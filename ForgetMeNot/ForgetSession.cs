@@ -30,6 +30,8 @@ public sealed class ForgetSessionSide
     public Dictionary<string, int> TicketNumbers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int PeakHellos { get; set; }
     public int PeakGoodbyes { get; set; }
+    public string Owner { get; set; } = "";
+    public bool OwnerInRoom { get; set; }
 }
 
 public static class ForgetSession

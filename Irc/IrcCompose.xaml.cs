@@ -106,14 +106,19 @@ public partial class IrcCompose : UserControl
     }
 
     public Func<string, Task<string?>>? SendHandler { get; set; }
+
+    // A local slash command. True means the line was consumed and must not be sent.
+    public Func<string, bool>? LocalCommand { get; set; }
+
+    // Returns the line to send, or null when the user keeps editing.
+    public Func<TextBox, string, string?>? ReviewLine { get; set; }
+    public event Action<TextBox>? LineEdited;
     public Func<IReadOnlyList<ForgetTail>>? ButtonsProvider { get; set; }
     public event Action<string>? ButtonRemoved;
     public event Action<ForgetTail>? ButtonPicked;
     public Func<IReadOnlyList<string>>? RecentProvider { get; set; }
     public Func<IReadOnlyList<string>>? MentionProvider { get; set; }
-    public Func<IReadOnlyList<string>>? IgnoredProvider { get; set; }
     public Action<string>? UsedEmote { get; set; }
-    public event Action<string>? UnignoreRequested;
 
     public event Action? ListsChanged;
     public event Action? ChromeChanged;
@@ -197,6 +202,17 @@ public partial class IrcCompose : UserControl
         }
     }
 
+    public bool CapsFilter
+    {
+        get => CapsToggle.IsChecked == true;
+        set
+        {
+            _filling = true;
+            CapsToggle.IsChecked = value;
+            _filling = false;
+        }
+    }
+
     public int ChatFont => FontSizes[Math.Clamp((int)Math.Round(FontSlider.Value), 0, FontSizes.Length - 1)];
 
     public int EditSize => EditSizes[Math.Clamp((int)Math.Round(EditSlider.Value), 0, EditSizes.Length - 1)];
@@ -245,6 +261,7 @@ public partial class IrcCompose : UserControl
         NickBadges = other.NickBadges;
         ShowGifs = other.ShowGifs;
         ShowMe = other.ShowMe;
+        CapsFilter = other.CapsFilter;
         SetAppearance(other.ChatFont, other.ReadableColors, other.ShowTimestamps, other.ReplyStyle, other.LineSpace, other.ClassicMarks, other.EditSize);
     }
 
@@ -302,6 +319,7 @@ public partial class IrcCompose : UserControl
 
     private void Box_TextChanged(object sender, TextChangedEventArgs e)
     {
+        LineEdited?.Invoke(Box);
         if (Hint == null || CountText == null)
             return;
         Hint.Visibility = Box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -367,6 +385,8 @@ public partial class IrcCompose : UserControl
 
     private async void Enter_Click(object sender, RoutedEventArgs e) => await SendNow();
 
+    public Task SendLine() => SendNow();
+
     private async Task SendNow()
     {
         if (_sending)
@@ -377,6 +397,34 @@ public partial class IrcCompose : UserControl
             SplitPractice(Box.Text, out posted, out remain);
         if (posted.Length == 0)
             return;
+        if (LocalCommand?.Invoke(posted) == true)
+        {
+            if (Practice)
+            {
+                Box.Text = remain;
+                Box.CaretIndex = Box.Text.Length;
+            }
+            else
+                Box.Clear();
+            ShowNote("");
+            Box.Focus();
+            return;
+        }
+
+        if (ReviewLine != null)
+        {
+            var reviewed = ReviewLine(Box, posted);
+            if (reviewed == null)
+            {
+                Box.Focus();
+                return;
+            }
+
+            posted = reviewed;
+            if (posted.Length == 0)
+                return;
+        }
+
         _sending = true;
         EnterBtn.IsEnabled = false;
         string? problem;
@@ -469,27 +517,6 @@ public partial class IrcCompose : UserControl
         if (RoomText == null)
             return;
         RoomText.Text = $"{left} of {allowed}";
-    }
-
-    public void ShowIgnored(IReadOnlyList<string> names)
-    {
-        if (IgnoredList == null)
-            return;
-        IgnoredList.Children.Clear();
-        foreach (var name in names)
-        {
-            var who = name;
-            var button = new Button
-            {
-                Content = "Put back " + who,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(8, 2, 8, 2),
-                Margin = new Thickness(0, 2, 0, 0),
-                ToolTip = "Show this person in the chat again. Lines already hidden stay hidden until you connect again."
-            };
-            button.Click += (_, _) => UnignoreRequested?.Invoke(who);
-            IgnoredList.Children.Add(button);
-        }
     }
 
     private void Me_Click(object sender, RoutedEventArgs e)
@@ -917,7 +944,6 @@ public partial class IrcCompose : UserControl
             return;
         }
 
-        ShowIgnored(IgnoredProvider?.Invoke() ?? Array.Empty<string>());
         PaintSample();
         FitGearCard();
         GearPopup.IsOpen = true;
@@ -1030,7 +1056,7 @@ public partial class IrcCompose : UserControl
         Setting_Changed(sender, e);
     }
 
-    private void Clear_Click(object sender, RoutedEventArgs e)
+    public void RequestClear()
     {
         GearPopup.IsOpen = false;
         ClearRequested?.Invoke();

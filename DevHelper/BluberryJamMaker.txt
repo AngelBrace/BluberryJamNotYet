@@ -1,0 +1,9 @@
+1) In Powershell:
+
+cd D:\BluberryJamBeta
+dotnet publish "D:\BluberryJamBeta\BluberryJam.csproj" -c Release -r win-x64 --self-contained true -o "D:\BluberryJamPublish"
+
+
+2) Compile the following file in InnoSetup:
+
+D:\BluberryJamBeta\BluberryJamMaker.ISS file

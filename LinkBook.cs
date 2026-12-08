@@ -48,6 +48,20 @@ public static class LinkBook
 
     public static IReadOnlyList<SavedLink> Rows => All;
 
+    public static string Kind(SavedLink link)
+    {
+        if (link.Nick.Equals("StreamElements", StringComparison.OrdinalIgnoreCase))
+            return "streamelements";
+        var path = Uri.TryCreate(link.Url, UriKind.Absolute, out var uri) ? uri.AbsolutePath : link.Url;
+        return Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".gif" => "gif",
+            ".jpg" or ".jpeg" => "jpg",
+            ".png" => "png",
+            _ => "other"
+        };
+    }
+
     public static string Caption()
     {
         return All.Count == 0

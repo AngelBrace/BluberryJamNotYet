@@ -11,6 +11,7 @@ public sealed class ForgetPerson
     public const string Grey = "grey";
     public const string Blue = "blue";
     public const string Pink = "pink";
+    public const string Gold = "gold";
 
     public ForgetPerson(string name)
     {
@@ -21,6 +22,7 @@ public sealed class ForgetPerson
     public int Index { get; set; }
     public string Icon { get; set; } = "";
     public string State { get; set; } = Green;
+    public bool ShowGold { get; set; }
     public ForgetChip? Chip { get; set; }
 }
 
@@ -30,6 +32,7 @@ public sealed class ForgetChip : INotifyPropertyChanged
     private static readonly SolidColorBrush GreyFace = Freeze(Color.FromRgb(140, 140, 148));
     private static readonly SolidColorBrush BlueFace = Freeze(Color.FromRgb(51, 102, 255));
     private static readonly SolidColorBrush PinkFace = Freeze(Color.FromRgb(255, 32, 255));
+    private static readonly SolidColorBrush GoldFace = Freeze(Color.FromRgb(0xE6, 0xB8, 0x00));
     private static readonly SolidColorBrush GreenNumber = Freeze(Color.FromRgb(0x3A, 0x3A, 0x3A));
     private static readonly SolidColorBrush LightNumber = Freeze(Color.FromRgb(0xE4, 0xE4, 0xE4));
 
@@ -43,7 +46,7 @@ public sealed class ForgetChip : INotifyPropertyChanged
     public string IndexText => Person.Index > 0 ? Person.Index.ToString() : "";
     public string Icon => Person.Icon;
 
-    public Brush Face => Person.State switch
+    public Brush Face => Person.ShowGold ? GoldFace : Person.State switch
     {
         ForgetPerson.Blue => BlueFace,
         ForgetPerson.Grey => GreyFace,
@@ -51,8 +54,8 @@ public sealed class ForgetChip : INotifyPropertyChanged
         _ => GreenFace
     };
 
-    public Brush Ink => Person.State == ForgetPerson.Green ? Brushes.Black : Brushes.White;
-    public Brush NumberInk => Person.State == ForgetPerson.Green ? GreenNumber : LightNumber;
+    public Brush Ink => Person.ShowGold || Person.State == ForgetPerson.Green ? Brushes.Black : Brushes.White;
+    public Brush NumberInk => Person.ShowGold || Person.State == ForgetPerson.Green ? GreenNumber : LightNumber;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -89,7 +92,7 @@ public sealed class ForgetMeNotBoard
     private HashSet<string> _goodbyeWords = ParseWords(DefaultGoodbyeWords, DefaultGoodbyeWords);
 
     public const string DefaultHelloWords = "blu9Hii, blu9Hihi, hello, hi, sup";
-    public const string DefaultGoodbyeWords = "blu9Byee, byes, bye, goodbye";
+    public const string DefaultGoodbyeWords = "blu9Byee, blu9Byebye, BLUByes, byes, bye, goodbye, goodnight, 2020ByeGuys, airaciBye, badgecolByee, element37ByeByeNow, peepoBye, shanaDeadpoolByeByeDance, tschezBye";
 
     public ObservableCollection<ForgetChip> GreenNames { get; } = new();
     public ObservableCollection<ForgetChip> BlueNames { get; } = new();
@@ -97,6 +100,16 @@ public sealed class ForgetMeNotBoard
     public ObservableCollection<ForgetChip> PinkNames { get; } = new();
     public string Icon { get; set; } = "";
     public string Me { get; set; } = "";
+    public string Owner { get; private set; } = "";
+    public bool OwnerInRoom => _ownerInRoom;
+    public bool SawOwnerRoom { get; private set; }
+
+    // A goodbye that @names the owner is not a PART. Callers re-read NAMES when this is set.
+    public bool OwnerMentionedGoodbye { get; private set; }
+    public DateTime RoomClosedAt { get; set; }
+    private bool _ownerInRoom;
+    private readonly HashSet<string> _ownerNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _own = new(StringComparer.OrdinalIgnoreCase);
     public int Hellos { get; private set; }
     public int PeakHellos { get; private set; }
     public int Goodbyes { get; private set; }
@@ -120,7 +133,7 @@ public sealed class ForgetMeNotBoard
         PeakGreen = PeakBlue = PeakGrey = PeakPink = PeakAll = 0;
         foreach (var name in _ticketOrder.ToList())
         {
-            if (!_ticketIndex.TryGetValue(name, out var index))
+            if (IsPinnedName(name) || !_ticketIndex.TryGetValue(name, out var index))
                 continue;
             var person = new ForgetPerson(name) { Icon = Icon, Index = index };
             _people[name] = person;
@@ -134,7 +147,7 @@ public sealed class ForgetMeNotBoard
 
         foreach (var name in _unknown)
         {
-            if (_people.ContainsKey(name))
+            if (IsPinnedName(name) || _people.ContainsKey(name))
                 continue;
             var person = new ForgetPerson(name) { Icon = Icon };
             _people[name] = person;
@@ -143,6 +156,7 @@ public sealed class ForgetMeNotBoard
 
         Recount();
         TouchPeaks();
+        EnsureOwnerButton();
     }
 
     public void StartSession() => EndQuiet();
@@ -159,6 +173,8 @@ public sealed class ForgetMeNotBoard
         _ticketIndex.Clear();
         PeakHellos = 0;
         PeakGoodbyes = 0;
+        _ownerInRoom = false;
+        SawOwnerRoom = false;
         Reset();
     }
 
@@ -256,6 +272,7 @@ public sealed class ForgetMeNotBoard
 
         PeakHellos = side.PeakHellos;
         PeakGoodbyes = side.PeakGoodbyes;
+        _ownerInRoom = false;
         Reset();
     }
 
@@ -274,7 +291,9 @@ public sealed class ForgetMeNotBoard
                 .Where(pair => !_unknown.Contains(pair.Key))
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
             PeakHellos = PeakHellos,
-            PeakGoodbyes = PeakGoodbyes
+            PeakGoodbyes = PeakGoodbyes,
+            Owner = Owner,
+            OwnerInRoom = _ownerInRoom
         };
     }
 
@@ -286,6 +305,27 @@ public sealed class ForgetMeNotBoard
     public string StateOf(string name)
     {
         return _people.TryGetValue(name, out var person) ? person.State : "";
+    }
+
+    public bool PaintState(string name, string state)
+    {
+        var nick = CleanNick(name);
+        if (IsPinnedName(nick))
+            return false;
+        if (nick.Length == 0 || IsBot(nick))
+            return false;
+        if (state != ForgetPerson.Green && state != ForgetPerson.Blue && state != ForgetPerson.Grey && state != ForgetPerson.Pink)
+            return false;
+        if (!_people.TryGetValue(nick, out var person))
+            person = Create(nick);
+        if (person.State == state)
+        {
+            if (person.Chip == null)
+                Place(person, state);
+            return true;
+        }
+        ApplyManual(person, state);
+        return true;
     }
 
     private static void AddNames(HashSet<string> set, IEnumerable<string>? names)
@@ -320,14 +360,31 @@ public sealed class ForgetMeNotBoard
         return NamesFor(state).Count;
     }
 
-    public bool NotePresence(ChatMessage msg, out bool recolored)
+    public bool NotePresence(ChatMessage msg, out bool recolored, bool liveRoom = true)
     {
         recolored = false;
+        OwnerMentionedGoodbye = false;
         var user = (msg.User ?? "").Trim();
-        if (user.Length == 0)
+        var login = (msg.Login ?? "").Trim();
+        DateTime? at = LogStamp.TryRead(msg.Time, out var stamp) ? stamp : null;
+        if (IsJoinOrPart(msg))
+        {
+            if (liveRoom && (IsOwner(user) || IsOwner(login)))
+            {
+                if (msg.ChannelRole == "irc-join")
+                    EnterOwner(at, ref recolored);
+                else
+                    LeaveOwner(ref recolored);
+            }
+
+            if (recolored && !_quiet)
+                Changed?.Invoke();
+            return false;
+        }
+
+        if (user.Length == 0 && login.Length == 0)
             return false;
 
-        DateTime? at = LogStamp.TryRead(msg.Time, out var stamp) ? stamp : null;
         var listed = false;
         var added = false;
         if (AnnouncesArrivals(msg))
@@ -340,11 +397,18 @@ public sealed class ForgetMeNotBoard
             foreach (var nick in EventNicks(msg.Text ?? ""))
                 NoteArrival(nick, at, ref recolored, ref added);
         }
-        else if (!IsJoinOrPart(msg) && IsMe(user))
+        else if (IsOwner(user) || IsOwner(login))
+        {
+            if (liveRoom && SaidAnything(msg))
+                EnterOwner(at, ref recolored);
+            if (IsMe(user) || IsMe(login))
+                listed = NoteOwnLine(msg.Text ?? "", at ?? DateTime.Now);
+        }
+        else if (IsMe(user))
         {
             listed = NoteOwnLine(msg.Text ?? "", at ?? DateTime.Now);
         }
-        else if (!IsJoinOrPart(msg) && SaidAnything(msg))
+        else if (SaidAnything(msg))
         {
             NoteArrival(user, at, ref recolored, ref added);
         }
@@ -362,11 +426,20 @@ public sealed class ForgetMeNotBoard
             var nick = CleanNick(raw);
             if (nick.Length == 0 || IsMe(nick) || IsBot(nick) || _unknown.Contains(nick))
                 continue;
+            if (IsOwner(nick))
+            {
+                _hellos.Add(nick);
+                _greeted.Add(nick);
+                EnsureOwnerButton();
+                any = true;
+                continue;
+            }
             _hellos.Add(nick);
             _greeted.Add(nick);
             _goodbyes.Remove(nick);
             _goodbyeAt.Remove(nick);
             Place(Person(nick), ForgetPerson.Blue);
+            FollowOthers(nick);
             any = true;
         }
 
@@ -380,17 +453,25 @@ public sealed class ForgetMeNotBoard
 
     public void NoteGoodbye(IEnumerable<string> names, DateTime at)
     {
+        OwnerMentionedGoodbye = false;
         var any = false;
         foreach (var raw in names)
         {
             var nick = CleanNick(raw);
             if (nick.Length == 0 || IsMe(nick) || IsBot(nick) || _unknown.Contains(nick))
                 continue;
+            if (IsOwner(nick))
+            {
+                // Naming the owner in a goodbye is not a PART and does not clear gold.
+                OwnerMentionedGoodbye = true;
+                continue;
+            }
             _goodbyes.Add(nick);
             _greeted.Add(nick);
             if (!_goodbyeAt.TryGetValue(nick, out var said) || at > said)
                 _goodbyeAt[nick] = at;
             Place(Person(nick), ForgetPerson.Pink);
+            FollowOthers(nick);
             any = true;
         }
 
@@ -406,6 +487,21 @@ public sealed class ForgetMeNotBoard
     {
         _helloWords = ParseWords(hello, DefaultHelloWords);
         _goodbyeWords = ParseWords(goodbye, DefaultGoodbyeWords);
+    }
+
+    public void SetOwn(IEnumerable<string> names)
+    {
+        _own.Clear();
+        foreach (var name in names)
+        {
+            var nick = (name ?? "").Trim().TrimStart('@');
+            if (nick.Length > 0)
+                _own.Add(nick);
+        }
+
+        var me = (Me ?? "").Trim().TrimStart('@');
+        if (me.Length > 0)
+            _own.Add(me);
     }
 
     private bool NoteOwnLine(string text, DateTime at)
@@ -479,11 +575,24 @@ public sealed class ForgetMeNotBoard
 
     private int TakeTicket(string name)
     {
+        if (IsPinnedName(name))
+        {
+            ClaimTicket1(name);
+            return 1;
+        }
         if (_ticketIndex.TryGetValue(name, out var existing))
-            return existing;
+        {
+            if (existing == 1 && Owner.Length > 0)
+            {
+                _ticketIndex.Remove(name);
+                _ticketOrder.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
+            }
+            else
+                return existing;
+        }
         var used = new HashSet<int>(_ticketIndex.Values);
         var index = 1;
-        while (used.Contains(index))
+        while (used.Contains(index) || (index == 1 && Owner.Length > 0))
             index++;
         _ticketOrder.Add(name);
         _ticketIndex[name] = index;
@@ -520,6 +629,8 @@ public sealed class ForgetMeNotBoard
 
     public void Move(ForgetPerson person, string state)
     {
+        if (IsPinnedName(person.Name))
+            return;
         if (!_people.TryGetValue(person.Name, out var found) || !ReferenceEquals(found, person))
             return;
         if (found.State == state)
@@ -533,6 +644,8 @@ public sealed class ForgetMeNotBoard
     public void Nudge(ForgetChip chip, int direction)
     {
         var person = chip.Person;
+        if (IsPinnedName(person.Name))
+            return;
         if (!_people.TryGetValue(person.Name, out var found) || !ReferenceEquals(found, person))
             return;
 
@@ -560,7 +673,7 @@ public sealed class ForgetMeNotBoard
 
     private void ApplyManual(ForgetPerson person, string state)
     {
-        if (person.State == state)
+        if (IsPinnedName(person.Name) || person.State == state)
             return;
         var nick = person.Name;
         if (state == ForgetPerson.Green)
@@ -585,6 +698,14 @@ public sealed class ForgetMeNotBoard
             _greeted.Add(nick);
             _goodbyes.Add(nick);
             _goodbyeAt[nick] = DateTime.Now;
+        }
+        else if (state == ForgetPerson.Grey)
+        {
+            _hellos.Remove(nick);
+            _goodbyes.Remove(nick);
+            _greeted.Remove(nick);
+            _goodbyeAt.Remove(nick);
+            _unknown.Add(nick);
         }
 
         Place(person, state);
@@ -631,7 +752,7 @@ public sealed class ForgetMeNotBoard
         foreach (var raw in names)
         {
             var nick = CleanNick(raw);
-            if (nick.Length == 0 || IsMe(nick) || IsBot(nick) || _unknown.Contains(nick) || _greeted.Contains(nick))
+            if (nick.Length == 0 || IsMe(nick) || IsOwner(nick) || IsBot(nick) || _unknown.Contains(nick) || _greeted.Contains(nick))
                 continue;
             var person = GetOrAdd(nick, null, out _, out _);
             if (person != null && person.State != ForgetPerson.Green)
@@ -667,8 +788,14 @@ public sealed class ForgetMeNotBoard
 
     private void Place(ForgetPerson person, string state)
     {
+        if (IsPinnedName(person.Name))
+            state = ForgetPerson.Blue;
         if (person.State == state && person.Chip != null && NamesFor(state).Contains(person.Chip))
+        {
+            if (IsPinnedName(person.Name))
+                KeepOwnerFirst(person);
             return;
+        }
 
         var enteringGrey = state == ForgetPerson.Grey && person.State != ForgetPerson.Grey;
         var leavingGrey = person.State == ForgetPerson.Grey && state != ForgetPerson.Grey;
@@ -690,7 +817,10 @@ public sealed class ForgetMeNotBoard
 
         person.State = state;
         person.Chip ??= new ForgetChip(person);
-        NamesFor(state).Add(person.Chip);
+        if (IsPinnedName(person.Name))
+            NamesFor(state).Insert(0, person.Chip);
+        else
+            NamesFor(state).Add(person.Chip);
         person.Chip.Refresh();
         if (enteringGrey)
             DropFromGreetings(person.Name);
@@ -743,13 +873,17 @@ public sealed class ForgetMeNotBoard
     {
         recolored = false;
         added = false;
-        if (name.Length == 0 || IsMe(name) || IsBot(name))
+        if (name.Length == 0 || IsMe(name) || IsOwner(name) || IsBot(name))
             return null;
         if (_people.TryGetValue(name, out var found))
         {
             if (_unknown.Contains(name) && found.State != ForgetPerson.Grey)
             {
                 Place(found, ForgetPerson.Grey);
+                recolored = true;
+            }
+            else if (found.State == ForgetPerson.Green && FollowKnown(found))
+            {
                 recolored = true;
             }
 
@@ -767,7 +901,7 @@ public sealed class ForgetMeNotBoard
         {
             Place(person, _goodbyeAt.ContainsKey(name) ? ForgetPerson.Pink : ForgetPerson.Blue);
         }
-        else
+        else if (!FollowKnown(person))
         {
             Place(person, ForgetPerson.Green);
             if (!_quiet)
@@ -777,8 +911,249 @@ public sealed class ForgetMeNotBoard
         return person;
     }
 
+    private bool FollowKnown(ForgetPerson person)
+    {
+        if (_unknown.Contains(person.Name) || _greeted.Contains(person.Name))
+            return false;
+        var state = "";
+        var primary = ChatterNotes.Primary(person.Name);
+        foreach (var other in ChatterNotes.Others(person.Name))
+        {
+            if (!_people.TryGetValue(other, out var known))
+                continue;
+            if (known.State is not (ForgetPerson.Blue or ForgetPerson.Pink))
+                continue;
+            state = known.State;
+            if (other.Equals(primary, StringComparison.OrdinalIgnoreCase))
+                break;
+        }
+
+        if (state.Length == 0 || person.State == state)
+            return state.Length > 0;
+        Place(person, state);
+        _arrivals.Remove(person.Name);
+        return true;
+    }
+
+    private void FollowOthers(string nick)
+    {
+        if (!_people.TryGetValue(nick, out var person))
+            return;
+        if (person.State is not (ForgetPerson.Blue or ForgetPerson.Pink))
+            return;
+        foreach (var other in ChatterNotes.Others(nick))
+        {
+            if (_greeted.Contains(other) || _unknown.Contains(other))
+                continue;
+            if (!_people.TryGetValue(other, out var alias) || alias.State == ForgetPerson.Grey || alias.State == person.State)
+                continue;
+            Place(alias, person.State);
+            _arrivals.Remove(other);
+        }
+    }
+
+    public void SetOwner(string nick, IEnumerable<string>? aliases)
+    {
+        nick = CleanNick(nick);
+        if (nick.Length > 0 && IsBot(nick))
+            nick = "";
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (nick.Length > 0)
+        {
+            names.Add(nick);
+            if (aliases != null)
+            {
+                foreach (var alias in aliases)
+                {
+                    var name = CleanNick(alias);
+                    if (name.Length > 0 && !IsBot(name))
+                        names.Add(name);
+                }
+            }
+        }
+
+        if (nick.Equals(Owner, StringComparison.OrdinalIgnoreCase) && names.SetEquals(_ownerNames))
+            return;
+
+        var changed = !nick.Equals(Owner, StringComparison.OrdinalIgnoreCase);
+        if (changed && Owner.Length > 0)
+            RemovePinnedPerson(Owner);
+        Owner = nick;
+        _ownerNames.Clear();
+        foreach (var name in names)
+            _ownerNames.Add(name);
+        if (changed)
+            _ownerInRoom = false;
+        if (Owner.Length == 0)
+        {
+            if (!_quiet)
+                Changed?.Invoke();
+            return;
+        }
+
+        EnsureOwnerButton();
+        if (!_quiet)
+            Changed?.Invoke();
+    }
+
+    public void SetOwnerInRoom(bool inRoom)
+    {
+        _ownerInRoom = inRoom && Owner.Length > 0;
+        if (Owner.Length == 0)
+            return;
+        EnsureOwnerButton();
+        if (!_quiet)
+            Changed?.Invoke();
+    }
+
+    public bool IsOwnerName(string? name) => IsOwner(name ?? "");
+
+    public bool IsPinned(ForgetPerson person) => IsPinnedName(person.Name);
+
+    public string MarkOf(string? name)
+    {
+        var nick = CleanNick(name);
+        if (!IsOwner(nick))
+            return StateOf(nick);
+        return _ownerInRoom ? ForgetPerson.Gold : ForgetPerson.Blue;
+    }
+
+    private void EnterOwner(DateTime? at, ref bool recolored)
+    {
+        if (Owner.Length == 0 || BlocksEntry(at))
+            return;
+        SawOwnerRoom = true;
+        if (_ownerInRoom)
+        {
+            EnsureOwnerButton();
+            return;
+        }
+
+        _ownerInRoom = true;
+        EnsureOwnerButton();
+        recolored = true;
+    }
+
+    private void LeaveOwner(ref bool recolored)
+    {
+        if (Owner.Length == 0)
+            return;
+        SawOwnerRoom = true;
+        if (!_ownerInRoom)
+        {
+            EnsureOwnerButton();
+            return;
+        }
+
+        _ownerInRoom = false;
+        EnsureOwnerButton();
+        recolored = true;
+    }
+
+    private bool BlocksEntry(DateTime? at)
+    {
+        if (RoomClosedAt == default || at == null)
+            return false;
+        return at.Value <= RoomClosedAt;
+    }
+
+    private void EnsureOwnerButton()
+    {
+        if (Owner.Length == 0)
+            return;
+        ClaimTicket1(Owner);
+        if (!_people.TryGetValue(Owner, out var person))
+        {
+            person = new ForgetPerson(Owner) { Icon = Icon, Index = 1 };
+            _people[Owner] = person;
+        }
+
+        person.Index = 1;
+        person.Icon = Icon;
+        person.ShowGold = _ownerInRoom;
+        _unknown.Remove(Owner);
+        _goodbyes.Remove(Owner);
+        _goodbyeAt.Remove(Owner);
+        _greeted.Add(Owner);
+        _arrivals.RemoveAll(name => name.Equals(Owner, StringComparison.OrdinalIgnoreCase));
+        Place(person, ForgetPerson.Blue);
+        person.Chip?.Refresh();
+        TouchPeaks();
+    }
+
+    private void ClaimTicket1(string name)
+    {
+        foreach (var pair in _ticketIndex.ToList())
+        {
+            if (pair.Value != 1 || pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var used = new HashSet<int>(_ticketIndex.Values);
+            used.Remove(1);
+            var next = 2;
+            while (used.Contains(next))
+                next++;
+            _ticketIndex[pair.Key] = next;
+            if (_people.TryGetValue(pair.Key, out var other))
+            {
+                other.Index = next;
+                other.Chip?.Refresh();
+            }
+        }
+
+        _ticketOrder.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
+        _ticketOrder.Insert(0, name);
+        _ticketIndex[name] = 1;
+    }
+
+    private void KeepOwnerFirst(ForgetPerson person)
+    {
+        if (person.Chip == null)
+            return;
+        var at = BlueNames.IndexOf(person.Chip);
+        if (at == 0)
+            return;
+        if (at > 0)
+            BlueNames.Move(at, 0);
+        else
+            BlueNames.Insert(0, person.Chip);
+    }
+
+    private void RemovePinnedPerson(string name)
+    {
+        if (_people.TryGetValue(name, out var person) && person.Chip != null)
+        {
+            GreenNames.Remove(person.Chip);
+            BlueNames.Remove(person.Chip);
+            GreyNames.Remove(person.Chip);
+            PinkNames.Remove(person.Chip);
+        }
+
+        _people.Remove(name);
+        _greeted.Remove(name);
+        _hellos.Remove(name);
+        _goodbyes.Remove(name);
+        _goodbyeAt.Remove(name);
+        _unknown.Remove(name);
+        _arrivals.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (_ticketIndex.Remove(name))
+            _ticketOrder.RemoveAll(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool IsPinnedName(string name) =>
+        Owner.Length > 0 && CleanNick(name).Equals(Owner, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsOwner(string name)
+    {
+        var nick = CleanNick(name);
+        return nick.Length > 0 && _ownerNames.Contains(nick);
+    }
+
     private bool IsMe(string name)
     {
+        if (name.Length == 0)
+            return false;
+        if (_own.Contains(name))
+            return true;
         var me = (Me ?? "").Trim();
         return me.Length > 0 && name.Equals(me, StringComparison.OrdinalIgnoreCase);
     }
@@ -979,9 +1354,25 @@ public sealed class ForgetMeNotBoard
         }
     }
 
-    private static bool AcceptMention(string nick)
+    private static bool AcceptMention(string nick) => LooksLikeNick(nick);
+
+    // A nick has a letter, is not a number, and is not a notice word.
+    // "do", "give", "set", "277", and "101" are words and counts, not people.
+    private static bool LooksLikeNick(string nick)
     {
-        return nick.Length >= 2 && !IsBot(nick) && !NoticeWords.Contains(nick);
+        if (string.IsNullOrWhiteSpace(nick) || nick.Length < 3 || nick.Length > 25)
+            return false;
+        if (IsBot(nick) || NoticeWords.Contains(nick))
+            return false;
+        var letter = false;
+        foreach (var c in nick)
+        {
+            if (char.IsLetter(c))
+                letter = true;
+            else if (c != '_' && !char.IsDigit(c))
+                return false;
+        }
+        return letter;
     }
 
     private static readonly HashSet<string> NoticeWords = new(StringComparer.OrdinalIgnoreCase)
@@ -993,7 +1384,16 @@ public sealed class ForgetMeNotBoard
         "community", "anonymous", "user", "someone", "viewers", "viewer", "months", "month",
         "watch", "streak", "stream", "channel", "chat", "is", "on", "of", "in", "at", "now",
         "slow", "followers", "emote", "subs", "only", "mode", "seconds",
-        "hey", "hi", "hello", "sup", "yo", "title", "category"
+        "hey", "hi", "hello", "sup", "yo", "title", "category",
+        "do", "give", "set", "get", "got", "let", "make", "take", "want", "need", "see", "say", "said",
+        "going", "gonna", "like", "one", "two", "three", "all", "any", "some", "more", "most",
+        "than", "then", "when", "what", "who", "how", "why", "can", "will", "would", "could", "should",
+        "not", "but", "so", "if", "as", "be", "been", "was", "were", "are", "am", "it", "its",
+        "my", "me", "we", "they", "them", "their", "he", "she", "his", "her",
+        "out", "up", "down", "off", "over", "under", "into", "about", "after", "before", "again",
+        "here", "there", "where", "which", "while", "please", "ok", "okay", "yes", "no", "yeah",
+        "lol", "lmao", "omg", "wow", "gg", "wp", "ty", "thx", "im", "dont", "cant",
+        "days", "day", "hours", "hour", "minutes", "minute", "points", "point", "cheers"
     };
 
     private static IEnumerable<string> EventNicks(string text)

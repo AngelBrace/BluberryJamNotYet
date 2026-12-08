@@ -35,12 +35,40 @@ public static class EventSubAuth
         SafeFile.WriteAllText(FilePath, JsonSerializer.Serialize(cred, Json));
     }
 
+    public const string Scopes =
+        "user:read:chat user:write:chat user:read:whispers user:manage:whispers channel:read:redemptions moderator:read:followers channel:read:polls channel:read:predictions channel:read:hype_train bits:read";
+
+    public static readonly string[] StreamScopes =
+    [
+        "channel:read:redemptions",
+        "moderator:read:followers",
+        "channel:read:polls",
+        "channel:read:predictions",
+        "channel:read:hype_train",
+        "bits:read"
+    ];
+
+    public static bool NeedsGrant(IrcCredential? cred)
+    {
+        if (cred == null)
+            return false;
+        if (cred.Scopes.Count == 0)
+            return true;
+        foreach (var scope in StreamScopes)
+        {
+            if (!cred.Scopes.Contains(scope))
+                return true;
+        }
+
+        return false;
+    }
+
     public static async Task<IrcCredential> FetchDeviceAsync(string clientId, Action<string, string> showCode, CancellationToken ct)
     {
         var started = await PostAsync("https://id.twitch.tv/oauth2/device", new Dictionary<string, string>
         {
             ["client_id"] = clientId,
-            ["scopes"] = "user:read:chat user:write:chat user:read:whispers user:manage:whispers"
+            ["scopes"] = Scopes
         }, ct);
         if (!started.Ok)
             throw new IrcNeedLoginException(started.Body.Contains("client", StringComparison.OrdinalIgnoreCase)

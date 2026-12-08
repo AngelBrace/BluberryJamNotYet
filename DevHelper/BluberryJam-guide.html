@@ -353,7 +353,20 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
               <button type="button" data-hview="me">Me</button>
               <button type="button" data-hview="system">System</button>
               <button type="button" data-hview="streamelements">StreamElements</button>
+              <button type="button" data-hview="greetings">Greetings</button>
+              <button type="button" data-hview="partings">Partings</button>
               <button type="button" data-hview="gifts">Gifts/Subs</button>
+              <button type="button" data-hview="links">Links</button>
+              <button type="button" data-hview="redeems">Redeems</button>
+              <button type="button" data-hview="raids">Raids</button>
+              <button type="button" data-hview="bits">Bits</button>
+              <button type="button" data-hview="announcements">Announcements</button>
+              <button type="button" data-hview="moderation">Moderation</button>
+              <button type="button" data-hview="follows">Follows</button>
+              <button type="button" data-hview="polls">Polls</button>
+              <button type="button" data-hview="predictions">Predictions</button>
+              <button type="button" data-hview="hypetrain">Hype Train</button>
+              <button type="button" data-hview="timers">Timers</button>
             </div>
             <div id="highlightStatus" style="margin-top:6px">Lines that matched a highlight today.</div>
           </div>
@@ -375,6 +388,7 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
         <div class="tool">
           <button type="button" id="forgetBuild">Build</button>
           <button type="button" id="forgetCopy">Copy</button>
+          <label class="check"><input id="forgetEnter" type="checkbox"> Copy/Enter</label>
           <button type="button" id="forgetUndo">Undo</button>
           <select id="forgetPrefix" aria-label="Greeting"></select>
           <input id="forgetLine" type="text" placeholder="Enter text" aria-label="ForgetMeNot line"/>
@@ -480,7 +494,7 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
           <strong>Me</strong> is your own nickname. The 'Highlights' tab uses it for Me, and 'ForgetMeNot' skips it. In this mock, Me is a practice name that someone mentions.
           <div style="margin-top:8px"><input id="meName" type="text" value="Greenleaf_Legolas007" aria-label="Me" style="min-width:220px;background:#101014;color:var(--text);border-color:var(--border)"></div>
           <label class="check" style="margin-top:8px"><input id="forgetToggle" type="checkbox" checked> ForgetMeNot</label>
-          <div style="margin-top:4px">Adds the 'ForgetMeNot' tab. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. The green Copy button saves every @name in the line: chatters with Hello on, parted with Goodbye on. Fill chats, when on, also puts that line in the Twitch Chat box and the Twitch IRC Chat box. Enter sends it there. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Unknowns leave the greeting count. The session list lives in Documents\BluberryJam\ForgetMeNot\session.json. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. The columns start empty. A name who chats after that is a new arrival. The log file starts at midnight.</div>
+          <div style="margin-top:4px">Adds the 'ForgetMeNot' tab. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. Copy/Enter chooses the green button. Copy copies the line. Enter sends it to the open chat. Every @name on that line is saved: blue with Hello on, magenta with Goodbye on. Fill chats, when on, also puts a copied line in the Twitch Chat box and the Twitch IRC Chat box. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Unknowns leave the greeting count. The session list lives in Documents\BluberryJam\ForgetMeNot\session.json. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That starts a 24-hour day. At that time the next day, the other buttons clear. A live Twitch stream holds the day, and the buttons stay until 15 minutes after the stream ends. Shift+Reset rebuilds the buttons and Highlights from the log. A plain Reset does not. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. The columns start empty. A name who chats after that is a new arrival. The log file starts at midnight.</div>
         </div>
         <div class="note">
           <strong>Daily logs</strong> start on. On Windows, new lines go to Documents\BluberryJam\Logs. On Android, the same file names stay in the app’s own BluberryJam folder, and Open folder hands the plain text to another app. Uncheck this to keep chat only in the session. Files already saved stay on disk.
@@ -540,9 +554,9 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
       <p>You do not copy an OAuth token for Windows, or for EventSub on Android. BluberryJam asks Twitch for the token after you approve a short code at <a href="https://www.twitch.tv/activate">twitch.tv/activate</a>. The token stays on that computer or phone and renews itself. You sign in again only when Twitch refuses the saved one.</p>
       <p><strong>The client id.</strong> Twitch will not start a login without a client id. It is not your Twitch password, and it is not the token. One id works for every copy of BluberryJam. If someone gave you the app, they can give you this id. In Setup, paste it into Twitch client id. On Android that box hides what you type. That is normal.</p>
       <p>To make the id yourself, sign in at <a href="https://dev.twitch.tv/console/apps">dev.twitch.tv</a> and register an application named BluberryJam. Twitch asks for an OAuth Redirect URL. Type <code>http://localhost</code>. This login does not open that address. Copy the Client ID only. Leave the client secret where it is. BluberryJam never asks for it.</p>
-      <p><strong>Windows, EventSub.</strong> EventSub is the Twitch chat BluberryJam shows. In Setup, with the client id filled in, click EventSub. A code appears and the browser opens twitch.tv/activate. Sign in as the Twitch account you chat as, enter the code, and click Authorize. Twitch asks to read chat, send chat, and use whispers. The status line then says EventSub connected as your name. The saved file is Documents\BluberryJam\eventsub-auth.json. Another try waits 60 seconds. A code that sits too long expires. Click EventSub again for a new one.</p>
+      <p><strong>Windows, EventSub.</strong> EventSub is the Twitch chat BluberryJam shows. In Setup, with the client id filled in, click EventSub. A code appears and the browser opens twitch.tv/activate. Sign in as the Twitch account you chat as, enter the code, and click Authorize. Twitch asks to read chat, send chat, and use whispers. The status line then says EventSub connected as your name. After an update, click EventSub again so Twitch can grant newer permissions. A missing permission does not stop chat. The saved file is Documents\BluberryJam\eventsub-auth.json. Another try waits 60 seconds. A code that sits too long expires. Click EventSub again for a new one.</p>
       <p><strong>Windows, IRC.</strong> IRC is optional. It uses the same client id and its own login. Approving EventSub does not approve IRC. Open Twitch IRC Chat, or use Connect in Setup, and click Connect. A second code appears. Enter it at twitch.tv/activate and authorize. This login asks to read and send IRC chat. The same 60 second wait applies. Clicking Connect while a code is showing cancels that login. After it connects, Twitch IRC Chat joins the checked channel. The saved file is Documents\BluberryJam\irc-auth.json. A token Chatty already saved is used when BluberryJam has none of its own.</p>
-      <p><strong>Android, EventSub.</strong> In Setup, under Twitch EventSub, paste the same client id and tap Connect. The code appears on the phone. Tap Open twitch.tv/activate, sign in, and enter the code. The status says signed in as your name. Chat lines then come straight from Twitch, and the Chat box sends through EventSub. The login stays on the phone and renews itself. Sign out puts Twitch chat back on the web page.</p>
+      <p><strong>Android, EventSub.</strong> In Setup, under Twitch EventSub, paste the same client id and tap Connect. The code appears on the phone. Tap Open twitch.tv/activate, sign in, and enter the code. The status says signed in as your name. Chat lines then come straight from Twitch, and the Chat box sends through EventSub. After an update, click EventSub again so Twitch can grant newer permissions. A missing permission does not stop chat. The login stays on the phone and renews itself. Sign out puts Twitch chat back on the web page.</p>
       <p><strong>Android, IRC.</strong> The phone does not ask Twitch for an IRC code. It uses the sign-in Windows already saved. On Windows, finish Connect so IRC is signed in. Open Documents\BluberryJam\irc-auth.json in Notepad. Copy only the AccessToken value, the long string between the quotes. Do not copy the whole file, and do not send that string to anyone. It lets a person chat as you. On the phone, open Setup, then IRC, paste it into Sign-in, and tap Sign in. The line says signed in as your name. Open IRC joins the channel you chose. If Twitch refuses it, click Connect on Windows again and paste the new AccessToken.</p>
     </article>
     <article>
@@ -551,15 +565,15 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
     </article>
     <article>
       <h2>The top bar</h2>
-      <p>The search box is commit-only. Type, then press Enter, or click the up or down triangle. An @name finds that nickname. Plain words find whole words only, so ace does not match Mace. A green check sits on the matching row until you search again or clear the box. Ctrl+Up and Ctrl+Down move between checks. Page Up and Page Down move the open list by about a page. The live list keeps the last 1000 messages. The live message strip is All. Twitch or YouTube alone is the chat tab. Twitch chat arrives through EventSub. YouTube chat asks for new lines on YouTube’s own timer. The video stays on Twitch. The YouTube page opens for the web view and for sending. The log starts a new file at midnight, and the row numbers count from the hour chosen on the ForgetMeNot panel. Clear counts the rows again. Every message row keeps its number at the far right end of the row.</p>
+      <p>The search box is commit-only. Type, then press Enter, or click the up or down triangle. An @name finds that nickname. Plain words find whole words only, so ace does not match Mace. A green check sits on the matching row until you search again or clear the box. Ctrl+Up and Ctrl+Down move between checks. Page Up and Page Down move the open list by about a page. The live list keeps the last 1000 messages. The live message strip is All. Twitch or YouTube alone is the chat tab. Twitch chat arrives through EventSub. YouTube chat asks for new lines on YouTube’s own timer. The video stays on Twitch. The YouTube page opens for the web view and for sending. The log starts a new file at midnight, and the row numbers count from the hour chosen on the ForgetMeNot panel. Clear counts the rows again. Every message row keeps its number at the far right end of the row. A Bluberry icon sits beside the timestamp. Click it to open Bluberry Messages. A line that is only a color changes that icon's color. A line with a message fills the send box, or sends it, depending on Auto send or Autofill in Setup.</p>
     </article>
     <article>
       <h2>Highlights</h2>
-      <p>Pick one view at a time. Highlights lists lines with your highlight words, such as taters. Channel lists lines from or about the open Twitch channel. Me lists lines that mention or reply to your Me name from 'Setup', including a highlight word that starts that name. A line goes to one button, and Me comes before Channel. Opening a button shows the lines already waiting there. Here Me is Greenleaf_Legolas007, so Mithrandir’s timeout shows up. System lists redeems and the other System lines. Subs and gifts move to Gifts/Subs as the System message, one line for each person. One gift or many from the same person is one line, and a community gift keeps the line that says they are gifting. StreamElements lists those lines. A waiting name stays orange until you click it, and that button is marked Replied so it is not sent again. When a new line or gift arrives, the Highlights button stays orange until you click each one. Clicking Highlights opens the button that line came from. When more than one is waiting on that button, the button shows the count. Clicking a line removes it. Clear removes every item on the open button, including Gifts/Subs. Notes now live at the end of ScratchPad. Hold the mouse on a message time to see the full date. Drag the Highlights tab down to open it in its own window, and click X on that panel to dock it back.</p>
+      <p>Pick one view at a time. Highlights lists lines with your highlight words, such as taters. Channel lists lines from or about the open Twitch channel. Me lists lines that mention or reply to your Me name from 'Setup', including a highlight word that starts that name. A line goes to one button, and Me comes before Channel. Opening a button shows the lines already waiting there. Here Me is Greenleaf_Legolas007, so Mithrandir’s timeout shows up. System keeps the notice text, including a line such as Nick gifted 5 subs. The gift button stays on Gifts/Subs. Event rows and gift buttons show the time they arrived. The other buttons are Greetings, Partings, Links, Redeems, Raids, Bits, Announcements, Moderation, Follows, Polls, Predictions, Hype Train, and Timers. Links has Search Nickname. Redeems, polls, predictions, hype trains, and the separate cheer feed need the channel owner. A normal viewer still gets chat, raids, announcements, public cheers, and moderation notices. StreamElements lists those lines. A waiting name stays orange until you click it, and that button is marked Replied so it is not sent again. When a new line or gift arrives, the Highlights button stays orange until you click each one. Clicking Highlights opens the button that line came from. When more than one is waiting on that button, the button shows the count. Shift+left-click clears a highlight row. A plain click on a gift button still puts the reply in the chat line. Shift+left-click clears that button. Clear removes every item on the open button, including Gifts/Subs. Timers: /timer 30 is 30 minutes, /timer 3:00 is minutes and seconds, and /timer 1:30:00 is hours, minutes, and seconds. /timer popcorn 30 names it. The Timers box takes the same shape, such as Popcorn 2:30. A second timer with no name is Timer2. When it ends, a short tune plays three times, and if that chat is open it shows ⏰ name went off. Shift+right-click removes that line. Shift+right-click a timer cancels it. Timers are not saved. Notes now live at the end of ScratchPad. Hold the mouse on a message time to see the full date. Drag the Highlights tab down to open it in its own window, and click X on that panel to dock it back.</p>
     </article>
     <article>
       <h2>ForgetMeNot</h2>
-      <p>Each name in chat gets one button. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. Arrivals are here and waiting for a hello. A nick named by System or StreamElements is an arrival too. Build writes a hello for every arrival. The green Copy button saves every @name in the line: chatters with Hello on, parted with Goodbye on. Fill chats, when on, also puts that line in the Twitch Chat box and the Twitch IRC Chat box. Enter sends it there. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Parted names outline their chat lines and paint their Twitch IRC rows magenta. A chatter line is outlined in that nickname's color. An Arrival line keeps a green wash and italic text until you say hello. Nick tint, when on, also paints a light tint of the nickname color behind the row. Text shadow, when on, draws one dark copy of the nickname and the message, one pixel down and to the left, with the letter in front. The clock, emotes, and orange chips stay plain. White and Pink use dark gray. Twitch's web page is unchanged. A bot line is skipped. Unknowns are people who may be banned. Dropping a name there takes them off the greeting count, and a chatter or parted name drops that count by one. Your own hello or goodbye lines in chat save those names too. Right-click a button to add @name to the line. Clear, Desktop, and X sit on the upper row. The old Emotes button is gone; the smile button still opens emotes. The list is saved, so a restart brings the buttons back. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. The columns start empty. A name who chats after that is a new arrival. The log file starts at midnight, and the buttons last until that session ends.</p>
+      <p>Each name in chat gets one button. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. Arrivals are here and waiting for a hello. A nick named by System or StreamElements is an arrival too. The channel owner is always button 1 in the blue Greeted column. The button is gold while they are in the room, from the IRC name list, a join, or a chat line, and blue when they are not. Shift+right-click a name opens the @nickname menu. Build writes a hello for every arrival. Copy/Enter chooses the green button. Copy copies the line. Enter sends it to the open chat. Every @name on that line is saved: blue with Hello on, magenta with Goodbye on. Fill chats, when on, also puts a copied line in the Twitch Chat box and the Twitch IRC Chat box. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Parted names outline their chat lines and paint their Twitch IRC rows magenta. A chatter line is outlined in that nickname's color. An Arrival line keeps a green wash and italic text until you say hello. Nick tint, when on, also paints a light tint of the nickname color behind the row. Text shadow, when on, draws one dark copy of the nickname and the message, one pixel down and to the left, with the letter in front. The clock, emotes, and orange chips stay plain. White and Pink use dark gray. Twitch's web page is unchanged. A bot line is skipped. Unknowns are people who may be banned. Dropping a name there takes them off the greeting count, and a chatter or parted name drops that count by one. Your own hello or goodbye lines in chat save those names too. A click puts @name on the line. Shift+right-click opens the @nickname menu. Clear, Desktop, and X sit on the upper row. The old Emotes button is gone; the smile button still opens emotes. The list is saved, so a restart brings the buttons back. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That starts a 24-hour day. At that time the next day, the other buttons clear. A live Twitch stream holds the day, and the buttons stay until 15 minutes after the stream ends. Shift+Reset rebuilds the buttons and Highlights from the log. A plain Reset does not. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. The columns start empty. A name who chats after that is a new arrival. The log file starts at midnight, and the buttons last until that session ends.</p>
     </article>
     <article>
       <h2>Windows of their own</h2>
@@ -567,7 +581,7 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
     </article>
     <article>
       <h2>A name</h2>
-      <p>On Windows, right-click Won_Won_99 on “IT TASTES LIKE SPACE AND PEPPERONI”. On Android, long-press that name. Chat lists only that nickname. Shared/Paired lists lines that share a useful word. The panel title starts with Shared/Paired, and the original line keeps an orange outline. Click a message row to select it, and that same orange outline stays on the selected row. Copy puts that line on the scratch pad. Highlight paints that nickname in green Mi everywhere, and clicking it again turns that off. Note leaves a note on the line, and ScratchPad lists every note under Notes. Current Messages opens that person's last 10 lines, already at the newest one. On Android, Word Bubbles opens a 'Won_Won_99 Words' tab. On a Twitch IRC row the same menu also has Reply, Ignore, Copy name, and Copy message. Right-click a name in the IRC nick list, or an @name in a message, and the menu opens with that @name at the top.</p>
+      <p>On Windows, right-click Won_Won_99 on “IT TASTES LIKE SPACE AND PEPPERONI”. On Android, long-press that name. Chat lists only that nickname. Shared/Paired lists lines that share a useful word. The panel title starts with Shared/Paired, and the original line keeps an orange outline. Click a message row to select it, and that same orange outline stays on the selected row. Copy puts that line on the scratch pad. Highlight paints that nickname in green Mi everywhere, and clicking it again turns that off. Note leaves a note on the line, and ScratchPad lists every note under Notes. Current Messages opens that person's last 10 lines, already at the newest one. On Android, Word Bubbles opens a 'Won_Won_99 Words' tab. On a Twitch IRC row the same menu also has Reply, Ignore, Copy name, and Copy message. Right-click a name in the IRC nick list, or any @name in a chat line, and the menu opens with that @name at the top. Your own nick does not. Tab completes known nicks in the chat boxes and the search boxes. A Notes card shows the color, the word count, first and last seen, and the badges. Also known as is the same list as that person's ScratchPad note. Friend, Nice, and Naughty sit on the card. Notes and Bluberry Messages open on the window you clicked, including a popped-out panel.</p>
     </article>
     <article>
       <h2>Word Bubbles</h2>
@@ -591,7 +605,7 @@ button[data-hview="gifts"].wait{background:orange;color:#111}
     </article>
     <article>
       <h2>Twitch IRC</h2>
-      <p>'Twitch IRC Chat' is Windows. It shows the checked channel in the Twitch look, or with IRC marks when Name Style is IRC marks. A name color comes from IRC, and a name with no color uses the default palette. The list shows the last 1000 lines of today's IRC file. Lines the splash read that are not already in that file join the list once. Lines Messages already has, from EventSub or that splash read, are added when IRC missed them. Signing in is under Signing in to Twitch. The bar has Chat and IRCMonitor. Chat is the readable list. IRCMonitor is the raw log inside this tab, and it opens scrolled to the newest line on the connection that is already open. The gear sets font size, edit box size, line spacing, name style, readable colours, timestamps, replies, show nick list, nick badges, and show /me. Show nick list puts one name column beside whichever view is open. Nick badges shows badge pictures, and off keeps the ordinary marks. Show /me hides that button. The ✦ popup stays open so a custom button can be clicked as many times as you want, and Close puts it away. A custom button GIF plays while that popup is open. Shift+right-click removes one. Hover an ASCII name and the face pops out at the text size of the chat you are in. Edit ASCII opens the text file so you can add your own. Twitch chat in BluberryJam comes from EventSub. IRC stays optional. If you turn it on, it still shows the checked channel, and a right-click on a nick opens the same menu as a message name. IRC writes only the lines it receives. A magenta name paints that row magenta. A green name outlines it in green.</p>
+      <p>'Twitch IRC Chat' is Windows. It shows the checked channel in the Twitch look, or with IRC marks when Name Style is IRC marks. A name color comes from IRC, and a name with no color uses the default palette. The list shows the last 1000 lines of today's IRC file. Lines the splash read that are not already in that file join the list once. Lines Messages already has, from EventSub or that splash read, are added when IRC missed them. Signing in is under Signing in to Twitch. The bar has Chat and IRCMonitor. Chat is the readable list. IRCMonitor is the raw log inside this tab, and it opens scrolled to the newest line on the connection that is already open. The gear sets font size, edit box size, line spacing, name style, readable colours, timestamps, replies, show nick list, nick badges, show /me, show joins, show parts, and Caps Filter. Caps Filter starts off. An all-caps line, or an all-caps word of 2 or more letters, opens All Caps Warning: Send Normally, Send Lowercase, or Edit. Clear Chat is on No Room only. /ignore nickname and /unignore nickname stay on this computer and are never sent. When anyone is ignored, Setup shows that list at the top, with Unignore and Clear. Right-click Ignore still asks first. Compose rows that have all four controls are ordered Custom buttons, Quick emotes, Fave emotes, and Emotes. Show nick list puts one name column beside whichever view is open. Nick badges shows badge pictures, and off keeps the ordinary marks. Show /me hides that button. The ✦ popup stays open so a custom button can be clicked as many times as you want, and Close puts it away. A custom button GIF plays while that popup is open. Shift+right-click removes one. Hover an ASCII name and the face pops out at the text size of the chat you are in. Edit ASCII opens the text file so you can add your own. Twitch chat in BluberryJam comes from EventSub. IRC stays optional. If you turn it on, it still shows the checked channel, and a right-click on a nick opens the same menu as a message name. IRC writes only the lines it receives. A magenta name paints that row magenta. A green name outlines it in green.</p>
     </article>
         </div>
       </section>
@@ -751,13 +765,13 @@ const captions = {
   "youtube-chat":"'YouTube Chat' is the live YouTube room. It is the chat only, with no stream video and no stream audio. This is a mock up of that page. The real page stays open while you look at the other tabs.",
   "youtube-browser":"'YouTube Browser' sits beside the Twitch browser. It opens the streaming channel. The live video is a link on that page.",
   "chat-bubbles":"This practice screen is the Android 'Chat Bubbles' tab. It draws 100 messages at a time. Latest, on the right, follows new lines. Start, on the left, shows the first 100 and stays still. This practice log uses a shorter window so the slider has somewhere to move. A short line is a small circle. A longer line grows so the time and the paragraph fit. Pinch to zoom and drag with two fingers. Zoomed in, circles outside the window are skipped. On Windows, Chat Bubbles is a Browser bookmark. It opens ChatBubbles.html beside BluberryJam.exe and packs one saved log when you choose a file.",
-  highlights:"'Highlights' shows one view at a time. Highlights lists lines with your highlight words, and taters starts in orange. Channel lists lines from or about the open Twitch channel. Me lists lines that mention or reply to your Me name from 'Setup', including a highlight word that starts that name. A line goes to one button, and Me comes before Channel. Opening a button shows the lines already waiting there. System lists redeems and the other System lines. Subs and gifts move to Gifts/Subs as the System message, one line for each person. One gift or many from the same person is one line, and a community gift keeps the line that says they are gifting. StreamElements lists those lines. A waiting name stays orange until you click it, and that button is marked Replied. A new line turns the Highlights button orange until you click each one, and the button it came from shows a count when more than one is waiting. Clicking a line removes it. Clear removes every item on the open button, including Gifts/Subs. If chat runs past while you are typing, this tab is the list you missed. Drag the tab down to open it in its own window, and click X on that panel to dock it back.",
+  highlights:"'Highlights' shows one view at a time. Highlights lists lines with your highlight words, and taters starts in orange. Channel lists lines from or about the open Twitch channel. Me lists lines that mention or reply to your Me name from 'Setup', including a highlight word that starts that name. A line goes to one button, and Me comes before Channel. Opening a button shows the lines already waiting there. System keeps the notice text, including a line such as Nick gifted 5 subs. The gift button stays on Gifts/Subs. Event rows and gift buttons show the time they arrived. The other buttons are Greetings, Partings, Links, Redeems, Raids, Bits, Announcements, Moderation, Follows, Polls, Predictions, Hype Train, and Timers. Links has Search Nickname. Redeems, polls, predictions, hype trains, and the separate cheer feed need the channel owner. A normal viewer still gets chat, raids, announcements, public cheers, and moderation notices. StreamElements lists those lines. A waiting name stays orange until you click it, and that button is marked Replied. A new line turns the Highlights button orange until you click each one, and the button it came from shows a count when more than one is waiting. Shift+left-click clears a highlight row. A plain click on a gift button still puts the reply in the chat line. Shift+left-click clears that button. Clear removes every item on the open button, including Gifts/Subs. Timers: /timer 30 is 30 minutes, /timer 3:00 is minutes and seconds, and /timer 1:30:00 is hours, minutes, and seconds. /timer popcorn 30 names it. The Timers box takes the same shape, such as Popcorn 2:30. A second timer with no name is Timer2. When it ends, a short tune plays three times, and if that chat is open it shows ⏰ name went off. Shift+right-click removes that line. Shift+right-click a timer cancels it. Timers are not saved. If chat runs past while you are typing, this tab is the list you missed. Drag the tab down to open it in its own window, and click X on that panel to dock it back.",
   browser:"'Browser' is the first tab on Windows. It opens the default Twitch channel with the stream, and Home goes back there. The YouTube browser sits beside it and opens the streaming channel. Bookmarks starts with Google, Twitch, YouTube, Discord, Slither, Moonlander, Pac-Man, Torus, and BluberryJam. Bookmark this page adds the open page, and Remove takes one off the list. It keeps its own logins, history, and extensions apart from the chat tabs. Swipe the top buttons to change screens. Drag the tab down to open it in its own window, and click X on that panel to dock it back.",
   guide:"Guide keeps the notes for this page. The page itself does not scroll. Click a top button, or swipe that row, to change screens. A list inside a screen still scrolls.",
-  forget:"'ForgetMeNot' gives each name one button. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. A nick named by System or StreamElements is an arrival too. Click Build, then the green Copy button: those names become chatters and are saved for the session. Fill chats, when on, also puts that line in the Twitch Chat box and the Twitch IRC Chat box. Enter sends it there. Switch to Goodbye, Build again, and Copy turns them parted. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Parted names outline their chat lines and paint their Twitch IRC rows magenta. A chatter line is outlined in that nickname's color. An Arrival line keeps a green wash and italic text until you say hello. Nick tint, when on, also paints a light tint of the nickname color behind the row. Text shadow, when on, draws one dark copy of the nickname and the message, one pixel down and to the left, with the letter in front. The clock, emotes, and orange chips stay plain. White and Pink use dark gray. Twitch's web page is unchanged. A bot line is skipped. Unknowns leave the greeting count and stay when the other columns clear. Right-click or click a button to add @name to the line. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That resets every button so they start at that hour. Hold Shift and click Reset to rebuild the buttons from the log. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. When the Twitch stream ends, the buttons clear 15 minutes later. Set a time to start them again. Arrivals stay green until you say hello, including after a restart and a new day's log. The log file starts at midnight.",
+  forget:"'ForgetMeNot' gives each name one button. The columns are Green - Arrivals, Blue - Greeted, Magenta - Parted, and Grey - Unknowns. A nick named by System or StreamElements is an arrival too. The channel owner is always button 1 in the blue Greeted column. The button is gold while they are in the room, from the IRC name list, a join, or a chat line, and blue when they are not. Shift+right-click a name opens the @nickname menu. Click Build, then use the green button. Copy/Enter chooses it: Copy copies the line, and Enter sends it to the open chat. Every @name on that line is saved. Fill chats, when on, also puts a copied line in the Twitch Chat box and the Twitch IRC Chat box. Switch to Goodbye, Build again, and Copy turns them parted. A parted name stays parted when they speak. A hello brings them back to Greeted and the hello count stays. You can also move them back to Greeted with the mouse. Parted names outline their chat lines and paint their Twitch IRC rows magenta. A chatter line is outlined in that nickname's color. An Arrival line keeps a green wash and italic text until you say hello. Nick tint, when on, also paints a light tint of the nickname color behind the row. Text shadow, when on, draws one dark copy of the nickname and the message, one pixel down and to the left, with the letter in front. The clock, emotes, and orange chips stay plain. White and Pink use dark gray. Twitch's web page is unchanged. A bot line is skipped. Unknowns leave the greeting count and stay when the other columns clear. A click puts @name on the line. Shift+right-click opens the @nickname menu. On an offline day a name stays green until you greet them, then stays blue. Each name has one color. The time on the ForgetMeNot panel stays where you set it. Choose an hour, then press Set. That starts a 24-hour day. At that time the next day, the other buttons clear. A live Twitch stream holds the day, and the buttons stay until 15 minutes after the stream ends. Shift+Reset rebuilds the buttons and Highlights from the log. A plain Reset does not. A Hello you said makes a blue button. A Goodbye makes a magenta button. Each person counts as one hello for the session. Arrivals stay green until you say hello, including after a restart and a new day's log. The log file starts at midnight.",
   copied:"'ScratchPad' is the last tab. 'No Room' drafts a message. The # mark is a fake chat room: type and press Enter to see a chat line. Click # and it reads abc, and the page is a plain editor like Notepad. Enter starts a new line, and you can paste as many times as you want. Nothing is posted or sent. 'DuoPaint' draws on this page: brush, smudge, eraser, a color wheel, three layers, zoom, and Save PNG. 'Copied' keeps lines you copied. Delete works only on Copied. Two lines are already here: Granger’s crust, and Mithrandir’s timeout.",
   words:"This practice screen is the Android 'Word Bubbles' tab. It takes a picture when you open it. How many starts at 40 and goes up to 1000. Change All, Twitch, YouTube, How many, or Common words, and it takes another picture. Common words starts on, so ordinary words stay out. Tap a bubble for its lines. Long-press to pin the newest line. Pinch to zoom and drag with two fingers. Zoomed in, circles outside the window are skipped. On Windows, Word Bubbles is a Browser bookmark. It opens WordBubbles.html beside BluberryJam.exe, packs one saved log when you choose a file, and keeps the common-word list inside the page.",
-  setup:"'Setup' stores the rooms, the background, and the message rows on both apps. On Windows, Try the demo at the top restarts BluberryJam with a fake chat, and Leave demo brings your own rooms back untouched. On Windows, Twitch, YouTube, and Twitch IRC each have a switch. Turning one off hides its tabs and stops opening that chat. Twitch or YouTube stays on. Twitch IRC off leaves Twitch Chat on the web page. Me holds your own nickname for 'Highlights' and 'ForgetMeNot'. Message text starts at 14. Readability grows the whole window in steps of 25% from 100% to 200%. Up makes a row taller and Down makes it shorter. The sample matches every message, and the choice is remembered. Notice replies are one row each for a sub, a resub, a gift, a raid, and the other Twitch notices. Test plays that row's chord. Graphics and the monitor flip are Windows only. Android turns with the device and can keep the screen on. Daily logs start on. White and Pink are the backgrounds that darken the purple 'Twitch' rows. 'YouTube' rows stay dark.",
+  setup:"'Setup' stores the rooms, the background, and the message rows on both apps. On Windows, Try the demo at the top restarts BluberryJam with a fake chat, and Leave demo brings your own rooms back untouched. On Windows, Twitch, YouTube, and Twitch IRC each have a switch. Turning one off hides its tabs and stops opening that chat. Twitch or YouTube stays on. Twitch IRC off leaves Twitch Chat on the web page. Me holds your own nickname for 'Highlights' and 'ForgetMeNot'. Message text starts at 14. Readability grows the whole window in steps of 25% from 100% to 200%. Up makes a row taller and Down makes it shorter. The sample matches every message, and the choice is remembered. Notice replies are one row each for a sub, a resub, a gift, a raid, and the other Twitch notices. Test plays that row's chord. Graphics and the monitor flip are Windows only. Android turns with the device and can keep the screen on. Daily logs start on. White and Pink are the backgrounds that darken the purple 'Twitch' rows. 'YouTube' rows stay dark. After an update, click EventSub again so Twitch can grant newer permissions. A missing permission does not stop chat. When anyone is ignored, the ignore list sits at the top of Setup, with Unignore and Clear.",
   "log-viewer":"'LogViewer' plus the date is a saved file. On Windows it is Lines and Notes, and All, Twitch, and YouTube pick the room. On Android, All, Twitch, and YouTube also pick the room for Chat Bubbles, and Lines, Chat Bubbles, and Word Bubbles pack that file. × closes the page. 'All', 'Twitch', and 'YouTube' stay live. This practice day is 2026-11-07."
 };
 let tab = "all";
@@ -1029,25 +1043,56 @@ function paintHighlightHistory(){
     status = lines.length ? `${lines.length} notes, oldest first.` : "No notes yet. Right-click a nickname and choose Note.";
     empty = "Right-click a nickname and choose Note.";
   } else if (hview==="system"){
-    lines = [];
-    status = "No System lines in this practice log.";
-    empty = "In the app, System lists redeems and the other System lines. Subs and gifts are on Gifts/Subs. This practice log has none.";
+    const shown = gifts.filter(item=>!item.systemCleared);
+    status = shown.length ? `${shown.length} System lines, oldest first. Shift+left-click clears one.` : "No System lines in this practice log.";
+    $("highlightStatus").textContent = status;
+    $("highlightLog").innerHTML = shown.map(item=>`<article class="row system" data-system-line="${esc(item.nick)}"><span class="time">${esc(item.time)}</span><span class="name">System</span><span class="msg">${esc(item.text)}</span></article>`).join("") || `<div class="note">System keeps the notice text, such as a gifted-subs line. The gift button stays on Gifts/Subs.</div>`;
+    $("highlightLog").scrollTop = $("highlightLog").scrollHeight;
+    return;
   } else if (hview==="streamelements"){
     lines = [];
     status = "No StreamElements lines in this practice log.";
     empty = "In the app, StreamElements lists those lines. This practice log has none.";
   } else if (hview==="gifts"){
-    const waiting = gifts.filter(item=>!item.replied).length;
     const shown = gifts.filter(item=>!item.dismissed);
     $("highlightStatus").textContent = shown.length
-      ? `${shown.length} gifts and subs, one line for each person, oldest first.`
-      : waiting
-        ? `${waiting} replies left. They stay until you click each one.`
-        : gifts.length ? "Every gift and sub is marked Replied." : "No gifts or subs in this practice log.";
-    const buttons = gifts.map(item=>`<button type="button" class="gift${item.replied?" done":" wait"}" data-gift="${esc(item.nick)}">${esc(item.nick)}${item.replied?"  Replied":""}</button>`).join("");
-    const lines = shown.map(item=>`<article class="row system" data-gift-line="${esc(item.nick)}"><img class="icon" alt="" src="../twitchIcon.png"/><span class="time">${esc(item.time)}</span><span class="name">System</span><span class="msg">${esc(item.text)}</span></article>`).join("");
-    $("highlightLog").innerHTML = buttons + (lines || `<div class="note">No gifts or subs left in this practice log.</div>`);
+      ? `${shown.length} gift buttons. A plain click puts the reply in the chat line. Shift+left-click clears a button.`
+      : "No gift buttons left. The notice text stays on System.";
+    const buttons = shown.map(item=>`<button type="button" class="gift${item.replied?" done":" wait"}" data-gift="${esc(item.nick)}">${esc(item.time)}  ${esc(item.nick)}${item.replied?"  Replied":""}</button>`).join("");
+    $("highlightLog").innerHTML = buttons || `<div class="note">No gift buttons left. The notice text stays on System.</div>`;
     return;
+  } else if ({
+    greetings:"Greetings lists a hello that names nobody.",
+    partings:"Partings lists a goodbye that names nobody.",
+    links:"Links keeps addresses from chat. Search Nickname is on this button.",
+    redeems:"Redeems need the channel owner.",
+    raids:"Raids lists raid notices. A normal viewer still sees these.",
+    bits:"Bits lists cheers. Public cheers show for a normal viewer. The separate cheer feed needs the channel owner.",
+    announcements:"Announcements show for a normal viewer.",
+    moderation:"Moderation notices show for a normal viewer.",
+    follows:"Follows lists new followers.",
+    polls:"Polls need the channel owner.",
+    predictions:"Predictions need the channel owner.",
+    hypetrain:"Hype Train needs the channel owner.",
+    timers:"No timers yet. /timer 30 is 30 minutes. /timer 3:00 is minutes and seconds. /timer 1:30:00 is hours, minutes, and seconds. /timer popcorn 30 names it. This box also takes Popcorn 2:30. A second unnamed timer is Timer2. When it ends, a short tune plays three times, and an open chat shows the alarm line. Shift+right-click cancels a timer. Timers are not saved."
+  }[hview]){
+    lines = [];
+    status = {
+    greetings:"Greetings lists a hello that names nobody. This practice log has none.",
+    partings:"Partings lists a goodbye that names nobody. This practice log has none.",
+    links:"Links keeps addresses from chat. Search Nickname is on this button. This practice log has none.",
+    redeems:"Redeems need the channel owner. This practice log has none.",
+    raids:"Raids lists raid notices. A normal viewer still sees these. This practice log has none.",
+    bits:"Bits lists cheers. Public cheers show for a normal viewer. This practice log has none.",
+    announcements:"Announcements show for a normal viewer. This practice log has none.",
+    moderation:"Moderation notices show for a normal viewer. This practice log has none.",
+    follows:"Follows lists new followers. This practice log has none.",
+    polls:"Polls need the channel owner. This practice log has none.",
+    predictions:"Predictions need the channel owner. This practice log has none.",
+    hypetrain:"Hype Train needs the channel owner. This practice log has none.",
+    timers:"No timers. /timer 30 is 30 minutes, /timer 3:00 is minutes and seconds, and /timer 1:30:00 is hours, minutes, and seconds. The box takes Popcorn 2:30. Timers are not saved."
+  }[hview];
+    empty = status;
   } else {
     const rules = highlights.filter(item=>item.word.trim()).map(item=>({word:item.word.trim(), color:item.color}));
     lines = messages.filter(m => highlightHits(m.user, rules).length || highlightHits(m.text, rules).length);
@@ -1974,11 +2019,11 @@ document.querySelectorAll("[data-lplat]").forEach(b=>b.onclick = ()=>{
 });
 document.querySelectorAll("[data-hview]").forEach(b=>b.onclick = ()=>{ hview = b.dataset.hview; paintHighlightHistory(); });
 $("highlightLog").addEventListener("click", e=>{
-  const line = e.target.closest("[data-gift-line]");
-  if (line){
-    const row = gifts.find(item=>item.nick===line.dataset.giftLine);
-    if (!row || row.dismissed) return;
-    row.dismissed = true;
+  const system = e.target.closest("[data-system-line]");
+  if (system && e.shiftKey){
+    const row = gifts.find(item=>item.nick===system.dataset.systemLine);
+    if (!row) return;
+    row.systemCleared = true;
     paintHighlightHistory();
     setStatus("That System line is cleared.");
     return;
@@ -1986,11 +2031,18 @@ $("highlightLog").addEventListener("click", e=>{
   const nick = e.target.closest("[data-gift]")?.dataset.gift;
   if (!nick) return;
   const gift = gifts.find(item=>item.nick===nick);
-  if (!gift || gift.replied) return;
+  if (!gift || gift.dismissed) return;
+  if (e.shiftKey){
+    gift.dismissed = true;
+    paintHighlightHistory();
+    setStatus("That gift button is cleared.");
+    return;
+  }
+  if (gift.replied) return;
   gift.replied = true;
   if (navigator.clipboard) navigator.clipboard.writeText(gift.reply).catch(()=>{});
   paintHighlightHistory();
-  setStatus("The reply is ready. That name is marked Replied.");
+  setStatus("The reply is in the chat line. That name is marked Replied.");
 });
 $("meName").oninput = ()=>{ if (tab==="highlights") paintHighlightHistory(); };
 $("logLines").onclick = ()=>{ logMode = "lines"; paintLogMode(); };
@@ -2568,6 +2620,7 @@ function paintForget(){
   document.querySelectorAll("[data-fplat]").forEach(b=>b.classList.toggle("on", b.dataset.fplat===fplat));
   document.querySelectorAll("[data-fmode]").forEach(b=>b.classList.toggle("on", b.dataset.fmode===fmode));
   $("forgetPrefix").innerHTML = FORGET_PREFIX[fmode].map(word=>`<option>${word}</option>`).join("");
+  $("forgetCopy").textContent = ($("forgetEnter") && $("forgetEnter").checked) ? "Enter" : "Copy";
   $("forgetCopy").classList.toggle("armed", forgetArmed);
   const people = forgetPeople[fplat];
   const peak = forgetPeak[fplat];
@@ -2598,7 +2651,7 @@ $("forgetBuild").onclick = ()=>{
   $("forgetLine").value = `${$("forgetPrefix").value} ${names.join(" ")} ${FORGET_TAIL[fmode]}`;
   forgetArmed = true;
   paintForget();
-  setStatus("Copy is green. Click it to copy the line and save those names.");
+  setStatus(($("forgetEnter") && $("forgetEnter").checked) ? "Enter is green. Click it to send the line and save those names." : "Copy is green. Click it to copy the line and save those names.");
 };
 $("forgetCopy").onclick = ()=>{
   const text = $("forgetLine").value;
@@ -2614,9 +2667,10 @@ $("forgetCopy").onclick = ()=>{
     else { saved.goodbye.add(name); forgetPeople[platform].set(name, "pink"); }
   });
   paintForget();
+  const sent = $("forgetEnter") && $("forgetEnter").checked;
   setStatus(names.length
-    ? `Copied. ${names.length} ${fmode} names saved for this session.`
-    : "Copied. That line has no @names to save.");
+    ? `${sent ? "Sent" : "Copied"}. ${names.length} ${fmode} names saved for this session.`
+    : (sent ? "Sent the ForgetMeNot line." : "Copied. That line has no @names to save."));
 };
 $("forgetUndo").onclick = ()=>{ if (forgetUndo.length) $("forgetLine").value = forgetUndo.pop(); };
 $("forgetClear").onclick = ()=>{ $("forgetLine").value = ""; forgetArmed = false; paintForget(); };
@@ -2637,8 +2691,16 @@ $("forgetCols").addEventListener("contextmenu", e=>{
   const chip = e.target.closest("[data-chip]");
   if (!chip) return;
   e.preventDefault();
+  if (e.shiftKey){
+    setStatus("The nickname menu is open for @" + chip.dataset.chip + ".");
+    return;
+  }
   forgetAppend("@"+chip.dataset.chip);
 });
+if ($("forgetEnter")) $("forgetEnter").onchange = ()=>{
+  paintForget();
+  setStatus($("forgetEnter").checked ? "The green button sends the ForgetMeNot line." : "The green button copies the ForgetMeNot line.");
+};
 $("forgetToggle").onchange = ()=>{
   const on = $("forgetToggle").checked;
   document.querySelector("#tabs button[data-tab='forget']").style.display = on ? "" : "none";

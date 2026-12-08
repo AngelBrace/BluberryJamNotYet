@@ -4,15 +4,19 @@ namespace BluberryJam;
 
 public static class Logger
 {
-    private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+    public const string ShownPath = "Documents\\BluberryJam\\BluberryJam-error.log";
+
+    public static string FilePath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.Personal),
+        "BluberryJam",
         "BluberryJam-error.log");
 
     public static void Reset()
     {
         try
         {
-            File.WriteAllText(LogPath, "");
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, "");
         }
         catch { /* the log can be missing or locked */ }
     }
@@ -21,8 +25,9 @@ public static class Logger
     {
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}";
-            File.AppendAllText(LogPath, line);
+            File.AppendAllText(FilePath, line);
         }
         catch { /* ignore logging failures */ }
     }

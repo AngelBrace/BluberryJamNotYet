@@ -27,6 +27,7 @@ public sealed class IrcMonitor
     private int _nicksQueued;
     private int _rosterDirty;
     private HashSet<string>? _listed;
+    private volatile HashSet<string>? _namesNow;
     private SslStream? _ssl;
     private SemaphoreSlim? _sendGate;
     private volatile bool _ready;
@@ -43,6 +44,7 @@ public sealed class IrcMonitor
     public event Action<IrcChatLine>? Chat;
     public event Action<string>? Line;
     public event Action? Nicks;
+    public event Action? NamesList;
     public event Action<IrcLink, string>? Status;
     public event Action<string>? Notice;
     public event Action<string>? RoomState;
@@ -92,7 +94,29 @@ public sealed class IrcMonitor
 
     public List<IrcNickLine> NickLines(bool pictures) => _room.Lines(Channel, _roomId, pictures);
 
+    public bool TryNickPictures(string name, out List<IrcNickPicture> pictures) =>
+        _room.TryNickPictures(name, _roomId, out pictures);
+
     public IReadOnlyList<string> MentionNames() => _room.MentionNames();
+
+    // True when this connection has finished NAMES. listed is true when that list contains a matching nick.
+    public bool TryNames(Func<string, bool> match, out bool listed)
+    {
+        listed = false;
+        var names = _namesNow;
+        if (names == null)
+            return false;
+        foreach (var name in names)
+        {
+            if (name.Length > 0 && match(name))
+            {
+                listed = true;
+                break;
+            }
+        }
+
+        return true;
+    }
 
     private async Task RunAsync(string channel, string clientId, CancellationToken ct)
     {
@@ -146,6 +170,7 @@ public sealed class IrcMonitor
         IrcBadges.Start("");
         _room.Clear();
         _listed = null;
+        _namesNow = null;
         _room.Restore(IrcNickStore.Load(channel).Select(person => (person.Login, person.Name, (IReadOnlyList<string>)person.Badges)));
         TouchNicks();
         Volatile.Write(ref _namesSettled, 0);
@@ -307,7 +332,7 @@ public sealed class IrcMonitor
                     NoticeId = noticeId,
                     NoticeNick = NoticeNick(line, noticeId),
                     GiftCount = GiftCount(line),
-                    CommunityGiftId = Tag(line, "msg-param-community-gift-id").Trim(),
+                    CommunityGiftId = CommunityId(line),
                     MassGiftCount = MassGiftCount(line),
                     Recipient = RecipientName(line),
                     At = Sent(line)
@@ -369,10 +394,15 @@ public sealed class IrcMonitor
         {
             Volatile.Write(ref _namesSettled, 1);
             _ready = true;
-            if (_listed != null && _room.KeepListed(_listed))
+            var listed = _listed;
+            if (listed != null && _room.KeepListed(listed))
                 _rosterDirty = 1;
+            _namesNow = listed == null
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(listed, StringComparer.OrdinalIgnoreCase);
             _listed = null;
             NoteRoster();
+            NamesList?.Invoke();
             return;
         }
 
@@ -571,6 +601,14 @@ public sealed class IrcMonitor
     private static int MassGiftCount(IrcLine line)
     {
         return int.TryParse(Tag(line, "msg-param-mass-gift-count"), out var count) && count > 0 ? count : 0;
+    }
+
+    private static string CommunityId(IrcLine line)
+    {
+        var id = Tag(line, "msg-param-community-gift-id").Trim();
+        if (id.Length > 0)
+            return id;
+        return Tag(line, "msg-param-origin-id").Trim();
     }
 
     private static string RecipientName(IrcLine line)

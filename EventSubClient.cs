@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.WebSockets;
@@ -197,11 +198,13 @@ public sealed class EventSubClient : IAsyncDisposable
             var subType = meta.TryGetProperty("subscription_type", out var st) ? st.GetString() ?? "" : "";
             if (subType != "channel.chat.message")
             {
-                Note(subType, ev);
+                if (!TryStreamer(subType, ev))
+                    Note(subType, ev);
                 return "";
             }
 
             var chatter = ev.TryGetProperty("chatter_user_name", out var name) ? name.GetString() ?? "" : "";
+            var chatterLogin = ev.TryGetProperty("chatter_user_login", out var loginName) ? loginName.GetString() ?? "" : "";
             var chatterId = ev.TryGetProperty("chatter_user_id", out var cid) ? cid.GetString() ?? "" : "";
             var text = "";
             if (ev.TryGetProperty("message", out var message) && message.TryGetProperty("text", out var textEl))
@@ -237,6 +240,7 @@ public sealed class EventSubClient : IAsyncDisposable
             {
                 Platform = "twitch",
                 User = chatter,
+                Login = chatterLogin,
                 UserId = chatterId,
                 Text = shown,
                 Time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
@@ -245,6 +249,7 @@ public sealed class EventSubClient : IAsyncDisposable
                 ReplyParentId = parentId,
                 IrcId = messageId,
                 NameColor = color,
+                Bits = bits,
             };
             if (shared)
             {
@@ -323,6 +328,7 @@ public sealed class EventSubClient : IAsyncDisposable
 
     private void Note(string type, JsonElement ev)
     {
+        var notice = type == "channel.chat.notification" ? ReadNotification(ev) : default;
         string text = type switch
         {
             "channel.update" => UpdateText(ev),
@@ -330,49 +336,148 @@ public sealed class EventSubClient : IAsyncDisposable
             "stream.offline" => "Stream is offline.",
             "channel.chat.clear" => "Chat was cleared.",
             "channel.chat_settings.update" => SettingsText(ev),
-            "channel.chat.notification" => NotificationText(ev),
+            "channel.chat.notification" => notice.Text,
             "channel.chat.message_delete" => "A message was removed.",
             "channel.chat.clear_user_messages" => ClearedUserText(ev),
             _ => ""
         };
         if (text.Length == 0)
             return;
+        var kind = notice.Kind ?? "";
+        var user = "System";
+        if (type == "channel.chat.message_delete")
+        {
+            kind = "message_delete";
+            var who = Str(ev, "target_user_name");
+            if (who.Length > 0)
+                user = who;
+        }
+        else if (type == "channel.chat.clear_user_messages")
+        {
+            kind = "clear_user";
+            var who = Str(ev, "target_user_name");
+            if (who.Length > 0)
+                user = who;
+        }
+        else if (type == "channel.chat.clear")
+            kind = "chat_clear";
+        else if (NamedNotice(kind) && (notice.Who ?? "").Length > 0)
+            user = notice.Who ?? "";
         Message?.Invoke(new ChatMessage
         {
             Platform = "twitch",
-            User = "System",
+            User = user,
             Text = text,
             Time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-            ChannelRole = "system"
+            ChannelRole = "system",
+            NoticeType = kind,
+            NoticeNick = notice.Who ?? "",
+            GiftEventTotal = notice.Total,
+            CommunityGiftId = notice.CommunityId ?? "",
+            Bits = notice.Bits
         });
         Status?.Invoke(text);
     }
 
 
-    private static string NotificationText(JsonElement ev)
+    private static bool NamedNotice(string kind) =>
+        kind is "announcement" or "shared_chat_announcement" or "raid" or "shared_chat_raid"
+            or "bits_badge_tier" or "shared_chat_bits_badge_tier";
+
+    private readonly record struct NoticeFacts(string Text, string Kind, string Who, int Total, string CommunityId, int Bits);
+
+    private static NoticeFacts ReadNotification(JsonElement ev)
     {
         var kind = ev.TryGetProperty("notice_type", out var k) ? k.GetString() ?? "" : "";
         var who = ev.TryGetProperty("chatter_user_name", out var n) ? n.GetString() ?? "" : "";
         var text = "";
         if (ev.TryGetProperty("message", out var message) && message.TryGetProperty("text", out var textEl))
             text = textEl.GetString() ?? "";
+        var total = 0;
+        var communityId = "";
+        var bits = 0;
+        var viewers = 0;
+        if (kind is "raid" or "shared_chat_raid")
+        {
+            var field = kind == "shared_chat_raid" ? "shared_chat_raid" : "raid";
+            if (ev.TryGetProperty(field, out var raid) && raid.ValueKind == JsonValueKind.Object)
+            {
+                viewers = IntOf(raid, "viewer_count");
+                var named = Str(raid, "user_name");
+                if (named.Length > 0)
+                    who = named;
+            }
+        }
+        if (kind is "bits_badge_tier" or "shared_chat_bits_badge_tier")
+        {
+            var field = kind == "shared_chat_bits_badge_tier" ? "shared_chat_bits_badge_tier" : "bits_badge_tier";
+            if (ev.TryGetProperty(field, out var badge) && badge.ValueKind == JsonValueKind.Object)
+                bits = IntOf(badge, "tier");
+        }
+        if (kind is "community_sub_gift" or "shared_chat_community_sub_gift")
+        {
+            var field = kind == "community_sub_gift" ? "community_sub_gift" : "shared_chat_community_sub_gift";
+            if (ev.TryGetProperty(field, out var gift) && gift.ValueKind == JsonValueKind.Object)
+            {
+                if (gift.TryGetProperty("total", out var totalEl) && totalEl.TryGetInt32(out var nSubs) && nSubs > 0)
+                    total = nSubs;
+                if (gift.TryGetProperty("id", out var idEl))
+                    communityId = idEl.GetString() ?? "";
+            }
+        }
+
         var line = kind switch
         {
-            "sub" or "resub" => who.Length > 0 ? who + " subscribed." : "A new subscriber.",
-            "sub_gift" or "community_sub_gift" or "gift_paid_upgrade" => who.Length > 0 ? who + " gifted a sub." : "A gift sub.",
-            "raid" => who.Length > 0 ? who + " is raiding." : "A raid.",
-            "announcement" => "Announcement.",
+            "sub" or "shared_chat_sub" => who.Length > 0 ? who + " subscribed." : "A new subscriber.",
+            "resub" or "shared_chat_resub" => who.Length > 0 ? who + " resubscribed." : "A resubscriber.",
+            "sub_gift" or "shared_chat_sub_gift" => who.Length > 0 ? who + " gifted a sub." : "A gift sub.",
+            "community_sub_gift" or "shared_chat_community_sub_gift" => CommunityGiftLine(who, total),
+            "gift_paid_upgrade" or "shared_chat_gift_paid_upgrade" => who.Length > 0 ? who + " continued a gifted sub." : "A gifted sub continued.",
+            "raid" or "shared_chat_raid" => viewers > 0
+                ? viewers.ToString("N0", CultureInfo.InvariantCulture) + " viewers."
+                : "Raiding.",
+            "announcement" or "shared_chat_announcement" => "",
+            "bits_badge_tier" or "shared_chat_bits_badge_tier" => "",
             _ => who.Length > 0 ? who + " — " + (kind.Length > 0 ? kind : "notice") : ""
         };
+        if (kind is "announcement" or "shared_chat_announcement")
+        {
+            if (text.Length == 0)
+                text = Str(ev, "system_message").Trim();
+            line = text.Length > 0 ? text : "Announcement.";
+            text = "";
+        }
+        else if (kind is "bits_badge_tier" or "shared_chat_bits_badge_tier")
+        {
+            line = bits > 0
+                ? bits.ToString("N0", CultureInfo.InvariantCulture) + " bit badge."
+                : "Bits badge.";
+            if (text.Length > 0)
+                line += " " + text;
+            text = "";
+        }
         if (text.Length > 0 && line.Length > 0)
-            return line + " " + text;
-        return line.Length > 0 ? line : text;
+            line += " " + text;
+        else if (line.Length == 0)
+            line = text;
+        return new NoticeFacts(line, kind, who, total, communityId, bits);
+    }
+
+    private static string CommunityGiftLine(string who, int total)
+    {
+        var gift = total > 0
+            ? "gifted " + total + (total == 1 ? " sub." : " subs.")
+            : "gifted subs.";
+        if (who.Length > 0)
+            return who + " " + gift;
+        return total > 0
+            ? "A community gift. " + total + (total == 1 ? " sub." : " subs.")
+            : "A community gift.";
     }
 
     private static string ClearedUserText(JsonElement ev)
     {
-        var who = ev.TryGetProperty("target_user_name", out var n) ? n.GetString() ?? "" : "";
-        return who.Length > 0 ? who + "'s messages were cleared." : "A user's messages were cleared.";
+        return Str(ev, "target_user_name").Length > 0 ? "Messages cleared." : "A user's messages were cleared.";
     }
 
     private static string UpdateText(JsonElement ev)
@@ -402,6 +507,248 @@ public sealed class EventSubClient : IAsyncDisposable
         return bits.Count == 0 ? "Chat settings changed." : "Chat settings: " + string.Join(", ", bits) + ".";
     }
 
+    private bool TryStreamer(string type, JsonElement ev)
+    {
+        switch (type)
+        {
+            case "channel.channel_points_custom_reward_redemption.add":
+                PostRedeem(ev, automatic: false);
+                return true;
+            case "channel.channel_points_automatic_reward_redemption.add":
+                PostRedeem(ev, automatic: true);
+                return true;
+            case "channel.cheer":
+                PostCheer(ev);
+                return true;
+            case "channel.follow":
+                PostFollow(ev);
+                return true;
+            case "channel.poll.begin":
+                PostPoll(ev, "Started", "poll_begin");
+                return true;
+            case "channel.poll.progress":
+                PostPoll(ev, "Updated", "poll_progress");
+                return true;
+            case "channel.poll.end":
+                PostPoll(ev, "Ended", "poll_end");
+                return true;
+            case "channel.prediction.begin":
+                PostPrediction(ev, "Started", "prediction_begin");
+                return true;
+            case "channel.prediction.progress":
+                PostPrediction(ev, "Updated", "prediction_progress");
+                return true;
+            case "channel.prediction.lock":
+                PostPrediction(ev, "Locked", "prediction_lock");
+                return true;
+            case "channel.prediction.end":
+                PostPrediction(ev, "Ended", "prediction_end");
+                return true;
+            case "channel.hype_train.begin":
+                PostHype(ev, "Started", "hype_begin");
+                return true;
+            case "channel.hype_train.progress":
+                PostHype(ev, "Updated", "hype_progress");
+                return true;
+            case "channel.hype_train.end":
+                PostHype(ev, "Ended", "hype_end");
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void PostRedeem(JsonElement ev, bool automatic)
+    {
+        var user = Str(ev, "user_name");
+        if (user.Length == 0)
+            user = Str(ev, "user_login");
+        var title = "";
+        var cost = 0;
+        if (ev.TryGetProperty("reward", out var reward) && reward.ValueKind == JsonValueKind.Object)
+        {
+            title = Str(reward, "title");
+            if (title.Length == 0)
+                title = RewardName(Str(reward, "type"));
+            cost = IntOf(reward, "cost");
+        }
+
+        if (title.Length == 0)
+            title = automatic ? "Automatic reward" : "Reward";
+        var input = Str(ev, "user_input").Trim();
+        if (input.Length == 0 && ev.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object)
+            input = Str(message, "text").Trim();
+        var text = title + " · " + cost.ToString("N0", CultureInfo.InvariantCulture) + " points";
+        if (input.Length > 0)
+            text += " · " + input;
+        PostEvent(user, text, "redeem");
+    }
+
+    private static string RewardName(string type) => type switch
+    {
+        "send_highlighted_message" => "Highlighted message",
+        "single_message_bypass_sub_mode" => "Sub-only bypass",
+        "random_sub_emote_unlock" => "Random sub emote",
+        "chosen_sub_emote_unlock" => "Chosen sub emote",
+        "chosen_modified_sub_emote_unlock" => "Modified sub emote",
+        "message_effect" => "Message effect",
+        "gigantify_an_emote" => "Gigantify an emote",
+        "celebration" => "Celebration",
+        "" => "",
+        _ => type.Replace('_', ' ')
+    };
+
+    private void PostCheer(JsonElement ev)
+    {
+        var anon = ev.TryGetProperty("is_anonymous", out var flag) && flag.ValueKind == JsonValueKind.True;
+        var user = anon ? "Anonymous" : Str(ev, "user_name");
+        if (user.Length == 0)
+            user = anon ? "Anonymous" : Str(ev, "user_login");
+        if (user.Length == 0)
+            user = "Anonymous";
+        var bits = IntOf(ev, "bits");
+        var message = Str(ev, "message").Trim();
+        var text = bits.ToString("N0", CultureInfo.InvariantCulture) + " bits.";
+        if (message.Length > 0)
+            text += " " + message;
+        PostEvent(user, text, "cheer", bits);
+    }
+
+    private void PostFollow(JsonElement ev)
+    {
+        var user = Str(ev, "user_name");
+        if (user.Length == 0)
+            user = Str(ev, "user_login");
+        if (user.Length == 0)
+            return;
+        PostEvent(user, "Followed.", "follow");
+    }
+
+    private void PostPoll(JsonElement ev, string status, string kind)
+    {
+        var title = Str(ev, "title");
+        if (title.Length == 0)
+            title = "Poll";
+        var text = status + ".";
+        var lead = LeadingChoice(ev);
+        if (lead.Length > 0)
+            text += " " + lead + ".";
+        PostEvent(title, text, kind);
+    }
+
+    private void PostPrediction(JsonElement ev, string status, string kind)
+    {
+        var title = Str(ev, "title");
+        if (title.Length == 0)
+            title = "Prediction";
+        var text = status + ".";
+        if (status == "Ended")
+        {
+            var winner = WinningOutcome(ev);
+            if (winner.Length > 0)
+                text = "Ended. Winner: " + winner + ".";
+        }
+
+        PostEvent(title, text, kind);
+    }
+
+    private void PostHype(JsonElement ev, string status, string kind)
+    {
+        var level = IntOf(ev, "level");
+        var text = status + ".";
+        if (level > 0)
+            text += " Level " + level.ToString(CultureInfo.InvariantCulture) + ".";
+        var progress = IntOf(ev, "progress");
+        var goal = IntOf(ev, "goal");
+        if (progress > 0 || goal > 0)
+            text += " " + progress.ToString("N0", CultureInfo.InvariantCulture) + " of " + goal.ToString("N0", CultureInfo.InvariantCulture) + ".";
+        else if (status == "Ended")
+        {
+            var total = IntOf(ev, "total");
+            if (total > 0)
+                text += " " + total.ToString("N0", CultureInfo.InvariantCulture) + ".";
+        }
+
+        PostEvent("Hype Train", text, kind);
+    }
+
+    private void PostEvent(string user, string text, string kind, int bits = 0)
+    {
+        if (text.Length == 0)
+            return;
+        Message?.Invoke(new ChatMessage
+        {
+            Platform = "twitch",
+            User = user.Length > 0 ? user : "System",
+            Text = text,
+            Time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+            ChannelRole = "system",
+            NoticeType = kind,
+            Bits = bits
+        });
+        if (kind is "poll_progress" or "prediction_progress" or "hype_progress")
+            return;
+        Status?.Invoke(text);
+    }
+
+    private static string LeadingChoice(JsonElement ev)
+    {
+        if (!ev.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array)
+            return "";
+        var title = "";
+        var best = 0;
+        foreach (var choice in choices.EnumerateArray())
+        {
+            var votes = IntOf(choice, "votes");
+            if (votes == 0)
+                votes = IntOf(choice, "bits_votes") + IntOf(choice, "channel_points_votes");
+            var name = Str(choice, "title");
+            if (name.Length == 0 || votes <= best)
+                continue;
+            best = votes;
+            title = name;
+        }
+
+        return title.Length == 0 ? "" : title + " " + best.ToString("N0", CultureInfo.InvariantCulture);
+    }
+
+    private static string WinningOutcome(JsonElement ev)
+    {
+        var win = Str(ev, "winning_outcome_id");
+        if (win.Length == 0 || !ev.TryGetProperty("outcomes", out var outcomes) || outcomes.ValueKind != JsonValueKind.Array)
+            return "";
+        foreach (var outcome in outcomes.EnumerateArray())
+        {
+            if (Str(outcome, "id") == win)
+                return Str(outcome, "title");
+        }
+
+        return "";
+    }
+
+    private static string Str(JsonElement el, string name)
+    {
+        if (!el.TryGetProperty(name, out var value))
+            return "";
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? "",
+            JsonValueKind.Number => value.GetRawText(),
+            _ => ""
+        };
+    }
+
+    private static int IntOf(JsonElement el, string name)
+    {
+        if (!el.TryGetProperty(name, out var value))
+            return 0;
+        if (value.TryGetInt32(out var number))
+            return number;
+        if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+            return number;
+        return 0;
+    }
+
     private async Task SubscribeAsync(IrcCredential cred, string broadcasterId, string userId, string sessionId)
     {
         try
@@ -410,27 +757,142 @@ public sealed class EventSubClient : IAsyncDisposable
             var channel = new { broadcaster_user_id = broadcasterId };
             await LoadBadgesAsync(cred, broadcasterId);
             var ok = true;
-            ok &= await SubscribeOne(cred, sessionId, "channel.chat.message", "1", chat);
-            ok &= await SubscribeOne(cred, sessionId, "channel.update", "2", channel);
-            ok &= await SubscribeOne(cred, sessionId, "stream.online", "1", channel);
-            ok &= await SubscribeOne(cred, sessionId, "stream.offline", "1", channel);
-            ok &= await SubscribeOne(cred, sessionId, "channel.chat.clear", "1", chat);
-            ok &= await SubscribeOne(cred, sessionId, "channel.chat_settings.update", "1", chat);
-            ok &= await SubscribeOne(cred, sessionId, "channel.chat.notification", "1", chat);
-            ok &= await SubscribeOne(cred, sessionId, "channel.chat.message_delete", "1", chat);
-            ok &= await SubscribeOne(cred, sessionId, "channel.chat.clear_user_messages", "1", chat);
+            ok &= await Watch("channel.chat.message", "1", chat);
+            ok &= await Watch("channel.update", "2", channel);
+            ok &= await Watch("stream.online", "1", channel);
+            ok &= await Watch("stream.offline", "1", channel);
+            ok &= await Watch("channel.chat.clear", "1", chat);
+            ok &= await Watch("channel.chat_settings.update", "1", chat);
+            ok &= await Watch("channel.chat.notification", "1", chat);
+            ok &= await Watch("channel.chat.message_delete", "1", chat);
+            ok &= await Watch("channel.chat.clear_user_messages", "1", chat);
             Status?.Invoke(ok ? "EventSub listening. Title, live, chat notices, and removals too." : "EventSub listening. Some extras failed.");
             await EmoteCache.LoadAsync(cred, broadcasterId);
+            await SubscribeStreamer(cred, sessionId, broadcasterId, userId);
         }
         catch (Exception ex)
         {
             Logger.Log(ex);
             Status?.Invoke("EventSub subscribe failed.");
         }
+
+        async Task<bool> Watch(string type, string version, object condition)
+        {
+            var reply = await SubscribeOne(cred, sessionId, type, version, condition);
+            if (reply.Ok)
+                return true;
+            Logger.Log("EventSub " + type + " failed: " + reply.Body);
+            return false;
+        }
     }
 
 
-    private static async Task<bool> SubscribeOne(IrcCredential cred, string sessionId, string type, string version, object condition)
+    private readonly record struct SubReply(bool Ok, int Status, string Body);
+
+    private async Task SubscribeStreamer(IrcCredential cred, string sessionId, string broadcasterId, string userId)
+    {
+        try
+        {
+            var channel = new { broadcaster_user_id = broadcasterId };
+            var follow = new { broadcaster_user_id = broadcasterId, moderator_user_id = userId };
+            var denied = false;
+            var declined = false;
+            var owner = broadcasterId.Length > 0 && broadcasterId == userId;
+            async Task Take(string type, string version, object condition)
+            {
+                SubReply reply;
+                try
+                {
+                    reply = await SubscribeOne(cred, sessionId, type, version, condition);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Log(ex);
+                    declined = true;
+                    return;
+                }
+
+                if (reply.Ok)
+                    return;
+                if (UnknownType(reply))
+                {
+                    Logger.Log("EventSub " + type + " is not offered. Skipped.");
+                    return;
+                }
+
+                if (MissingAuthorization(reply))
+                {
+                    denied = true;
+                    // The channel owner who already granted these scopes should still see a real failure.
+                    if (owner && !EventSubAuth.NeedsGrant(cred))
+                        Logger.Log("EventSub " + type + " failed: " + reply.Body);
+                    return;
+                }
+
+                Logger.Log("EventSub " + type + " failed: " + reply.Body);
+                declined = true;
+            }
+
+            await Take("channel.channel_points_custom_reward_redemption.add", "1", channel);
+            await Take("channel.channel_points_automatic_reward_redemption.add", "1", channel);
+            await Take("channel.cheer", "1", channel);
+            await Take("channel.follow", "2", follow);
+            await Take("channel.poll.begin", "1", channel);
+            await Take("channel.poll.progress", "1", channel);
+            await Take("channel.poll.end", "1", channel);
+            await Take("channel.prediction.begin", "1", channel);
+            await Take("channel.prediction.progress", "1", channel);
+            await Take("channel.prediction.lock", "1", channel);
+            await Take("channel.prediction.end", "1", channel);
+            // Twitch documents hype trains as version 2.
+            await Take("channel.hype_train.begin", "2", channel);
+            await Take("channel.hype_train.progress", "2", channel);
+            await Take("channel.hype_train.end", "2", channel);
+
+            if (denied && owner && EventSubAuth.NeedsGrant(cred))
+            {
+                const string again = "Click EventSub again so Twitch can grant the new permissions.";
+                Logger.Log(again);
+                Status?.Invoke(again);
+            }
+            else if (denied && !owner)
+            {
+                const string limited = "These feeds need the channel owner or a moderator. Chat and gifts keep running.";
+                Logger.Log(limited);
+                Status?.Invoke(limited);
+            }
+            else if (denied || declined)
+                Status?.Invoke("EventSub listening. Some streamer events were declined.");
+            else
+                Status?.Invoke("EventSub listening. Redeems, raids, bits, and the other streamer events are on.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Log(ex);
+            Status?.Invoke("EventSub listening. Some streamer events were declined.");
+        }
+    }
+
+    private static bool MissingAuthorization(SubReply reply)
+    {
+        if (reply.Status != 403)
+            return false;
+        var body = reply.Body ?? "";
+        return body.Contains("authorization", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool UnknownType(SubReply reply)
+    {
+        if (reply.Ok)
+            return false;
+        var body = reply.Body ?? "";
+        return body.Contains("unknown", StringComparison.OrdinalIgnoreCase)
+            || body.Contains("not supported", StringComparison.OrdinalIgnoreCase)
+            || body.Contains("unrecognized", StringComparison.OrdinalIgnoreCase)
+            || body.Contains("invalid version", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<SubReply> SubscribeOne(IrcCredential cred, string sessionId, string type, string version, object condition)
     {
         var body = JsonSerializer.Serialize(new
         {
@@ -445,9 +907,9 @@ public sealed class EventSubClient : IAsyncDisposable
         req.Content = new StringContent(body, Encoding.UTF8, "application/json");
         using var resp = await Http.SendAsync(req);
         if (resp.IsSuccessStatusCode)
-            return true;
-        Logger.Log("EventSub " + type + " failed: " + await resp.Content.ReadAsStringAsync());
-        return false;
+            return new SubReply(true, (int)resp.StatusCode, "");
+        var raw = await resp.Content.ReadAsStringAsync();
+        return new SubReply(false, (int)resp.StatusCode, raw);
     }
 
     public static async Task<string?> SendChatAsync(IrcCredential? cred, string channelLogin, string message, string? replyId)

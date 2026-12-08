@@ -39,6 +39,8 @@ public partial class MainWindow
             PracticeComposer.FocusBox();
         else if (view == "notes")
             ListScroll(NotesList)?.ScrollToHome();
+        if (view == "room")
+            ShowHeldTimerLines();
     }
 
     private void WirePracticeComposer()
@@ -54,13 +56,14 @@ public partial class MainWindow
         PracticeComposer.RecentProvider = () => _emoteRecent.ToList();
         PracticeComposer.MentionProvider = () => _irc?.MentionNames() ?? Array.Empty<string>();
         PracticeComposer.UsedEmote = NoteIrcEmote;
-        PracticeComposer.IgnoredProvider = () => _ircIgnored.ToList();
-        PracticeComposer.UnignoreRequested += UnignoreIrc;
-        PracticeComposer.ShowIgnored(_ircIgnored);
         PracticeComposer.ListsChanged += () => SyncEmoteLists(PracticeComposer);
         PracticeComposer.SettingsChanged += () => SyncGear(PracticeComposer, defer: false);
         PracticeComposer.AppearanceChanged += defer => SyncGear(PracticeComposer, defer);
-        PracticeComposer.ClearRequested += () => PracticeRows.Clear();
+        PracticeComposer.ClearRequested += () =>
+        {
+            RemoveTimerLines(msg => msg.TimerHome == TimerNoRoom);
+            PracticeRows.Clear();
+        };
         PracticeComposer.PlainChanged += ShowPracticeEditor;
         PracticeComposer.CatalogRequested += OpenNoRoomCatalog;
     }
@@ -91,11 +94,16 @@ public partial class MainWindow
         var plain = PracticeComposer.PlainText;
         PracticeList.Visibility = plain ? Visibility.Collapsed : Visibility.Visible;
         PracticePad.Visibility = plain ? Visibility.Visible : Visibility.Collapsed;
+        NoRoomClear.Visibility = plain ? Visibility.Collapsed : Visibility.Visible;
         if (EmotePickerPopup.IsOpen && IsNoRoomBox(_replyEmoteBox))
             _replyEmoteBox = NoRoomEditBox;
         if (plain)
             PracticePad.Focus();
+        else
+            ShowHeldTimerLines();
     }
+
+    private void NoRoomClear_Click(object sender, RoutedEventArgs e) => PracticeComposer.RequestClear();
 
     private void SyncEmoteLists(IrcCompose from)
     {

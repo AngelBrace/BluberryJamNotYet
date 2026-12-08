@@ -181,6 +181,35 @@ public sealed class IrcRoom
         }
     }
 
+    // Badge pictures for one nick. Does not group or sort the room.
+    public bool TryNickPictures(string name, string roomId, out List<IrcNickPicture> pictures)
+    {
+        pictures = new List<IrcNickPicture>();
+        var nick = (name ?? "").Trim();
+        if (nick.Length == 0)
+            return false;
+        lock (_gate)
+        {
+            if (!_users.TryGetValue(nick, out var user))
+            {
+                foreach (var candidate in _users.Values)
+                {
+                    if (candidate.Name.Equals(nick, StringComparison.OrdinalIgnoreCase)
+                        || candidate.Login.Equals(nick, StringComparison.OrdinalIgnoreCase))
+                    {
+                        user = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (user == null)
+                return false;
+            pictures = NickRow(user, roomId, pictures: true).Pictures;
+            return true;
+        }
+    }
+
     public List<IrcNickLine> Lines(string channel, string roomId, bool pictures)
     {
         lock (_gate)

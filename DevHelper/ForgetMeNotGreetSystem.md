@@ -42,11 +42,17 @@ The words are whole words. `hi` does not match inside `this`.
 
 ## Set
 
-Press Set and both boards clear, then the log is read from that hour forward through `NotePresence`. Green, blue, and magenta are rebuilt from what was said. The status line reports how many hellos and goodbyes it found.
+Choose an hour and press Set. That starts a 24-hour day. At that same hour the next day, the other buttons clear. A live Twitch stream holds the day. The buttons stay until 15 minutes after the stream ends. Set a time to start them again.
+
+Shift+Reset rebuilds the buttons and Highlights from the log. A plain Reset does not.
+
+The channel owner is always button 1 in the blue Greeted column. The button is gold while they are in the room, from the IRC name list, a join, or a chat line, and blue when they are not.
+
+Copy/Enter chooses the green button. Copy copies the line. Enter sends it to the open chat. Shift+right-click a name opens the @nickname menu.
 
 ## Midnight
 
-When a new log day starts, the clock moves to today at the same hour, the dropdown updates, and the boards rescan from that hour.
+The log file still starts at midnight. The greeting day follows the hour you set, not midnight, unless a live stream is holding that day.
 
 ## What does not affect it
 
@@ -55,7 +61,7 @@ When a new log day starts, the clock moves to today at the same hour, the dropdo
 | A gift sub at the same moment | Its own line. Does not replace a person's chat line |
 | A line before the set hour | Dropped by the window |
 | You | Never a green button |
-| Highlights and chimes | Separate. They only fire for the chat you are watching |
+| Highlights and chimes | A live line still files on its own. Shift+Reset rebuilds Highlights with the buttons |
 
 ## Where it lives
 

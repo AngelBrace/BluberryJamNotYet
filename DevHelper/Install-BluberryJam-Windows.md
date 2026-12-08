@@ -4,17 +4,17 @@ BluberryJam 1.0 for Windows is the setup file `BluberryJam-1.0.0-Setup.exe`. One
 
 ## Build the installer
 
+The app is still 1.0. The setup file is still `BluberryJam-1.0.0-Setup.exe`.
+
 1. Install [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) if you build from source.
 2. Install [Inno Setup](https://jrsoftware.org/isinfo.php) 6 or 7 (free).
-3. In PowerShell:
+3. In PowerShell, publish the app:
 
 ```powershell
-& "D:\BluberryJam\BluberryJam\DevHelper\Build-BluberryJam-Installer.ps1"
+dotnet publish "D:\BluberryJamBeta\BluberryJam.csproj" -c Release -r win-x64 --self-contained true -o "D:\BluberryJamPublish"
 ```
 
-4. When it finishes, open:
-
-`D:\BluberryJam\BluberryJam\bin\publish\BluberryJam-1.0.0-Setup.exe`
+4. Compile `D:\BluberryJamBeta\BluberryJamMaker.iss` in Inno Setup. The finished setup is `BluberryJam-1.0.0-Setup.exe`.
 
 Give that file to anyone who needs BluberryJam. They double-click it, accept the prompts once, and BluberryJam is installed.
 
@@ -31,7 +31,7 @@ Give that file to anyone who needs BluberryJam. They double-click it, accept the
 You do not copy an OAuth token. BluberryJam asks Twitch for one after you approve a short code.
 
 1. In Setup, paste the Twitch client id. One id works for every copy of BluberryJam. It is not your Twitch password. If you are making it yourself, register an application named BluberryJam at https://dev.twitch.tv/console/apps, set the OAuth Redirect URL to `http://localhost`, and copy the Client ID only. Leave the client secret alone.
-2. Click **EventSub**. This is the chat BluberryJam shows. A code appears and the browser opens https://www.twitch.tv/activate. Sign in as the account you chat as, enter the code, and click Authorize. The status line says EventSub connected as your name.
+2. Click **EventSub**. This is the chat BluberryJam shows. A code appears and the browser opens https://www.twitch.tv/activate. Sign in as the account you chat as, enter the code, and click Authorize. The status line says EventSub connected as your name. After an update, click EventSub again so Twitch can grant newer permissions. A missing permission does not stop chat.
 3. IRC is optional and is a second login with the same client id. Click **Connect** on Twitch IRC Chat, or in Setup. Enter that code at the same page. Approving EventSub does not approve IRC.
 4. Another try waits 60 seconds. On IRC, clicking Connect while its code is showing cancels that login.
 
@@ -50,7 +50,7 @@ Windows **Settings → Apps → Installed apps → BluberryJam → Uninstall**. 
 ## Developer publish only (no installer)
 
 ```powershell
-dotnet publish "D:\BluberryJam\BluberryJam\BluberryJam.csproj" -c Release -r win-x64 --self-contained true -o "D:\BluberryJam\BluberryJam\bin\publish\win-x64"
+dotnet publish "D:\BluberryJamBeta\BluberryJam.csproj" -c Release -r win-x64 --self-contained true -o "D:\BluberryJamPublish"
 ```
 
-Run `bin\publish\win-x64\BluberryJam.exe` directly from that folder.
+Run `D:\BluberryJamPublish\BluberryJam.exe` directly from that folder. Compiling `BluberryJamMaker.iss` is what builds the setup file.

@@ -127,6 +127,15 @@ public static class Highlights
         PlayWav(BuildChord(659.25, 830.61, 987.77));
     }
 
+    private static byte[]? _timerChime;
+
+    // Three short tones, then the same phrase twice more. Not a highlight note.
+    public static void PlayTimerChime()
+    {
+        _timerChime ??= BuildTimerChime();
+        PlayWav(_timerChime);
+    }
+
     public static void PlayChord(IEnumerable<string> notes)
     {
         var freqs = notes.Select(Frequency).Where(freq => freq > 0).Distinct().ToArray();
@@ -267,6 +276,38 @@ public static class Highlights
                 wave += Math.Sin(2 * Math.PI * freq * t) + 0.28 * Math.Sin(2 * Math.PI * freq * 2.4 * t);
             var mixed = (int)(env * wave * 0.16 * 32767);
             pcm[i] = (short)Math.Clamp(mixed, -32767, 32767);
+        }
+
+        return WrapWav(pcm);
+    }
+
+    private static byte[] BuildTimerChime()
+    {
+        const int rate = 44100;
+        double[] tones = [659.25, 783.99, 1046.50];
+        var tone = (int)(rate * 0.13);
+        var gap = (int)(rate * 0.045);
+        var pause = (int)(rate * 0.20);
+        var phrase = tones.Length * (tone + gap);
+        var pcm = new short[phrase * 3 + pause * 2];
+        var cursor = 0;
+        for (var rep = 0; rep < 3; rep++)
+        {
+            foreach (var freq in tones)
+            {
+                for (var i = 0; i < tone; i++)
+                {
+                    var t = i / (double)rate;
+                    var env = t < 0.006 ? t / 0.006 : Math.Exp(-(t - 0.006) * 12.0);
+                    var wave = Math.Sin(2 * Math.PI * freq * t) + 0.22 * Math.Sin(4 * Math.PI * freq * t);
+                    pcm[cursor + i] = (short)Math.Clamp((int)(env * wave * 0.42 * 32767), -32767, 32767);
+                }
+
+                cursor += tone + gap;
+            }
+
+            if (rep < 2)
+                cursor += pause;
         }
 
         return WrapWav(pcm);

@@ -74,6 +74,13 @@ public class ChatMessage : INotifyPropertyChanged
     public string BadgeRoom { get; set; } = "";
     public string IrcMarks { get; set; } = "";
     public string ChannelRole { get; set; } = "";
+    // A finished /timer line. The value is the chat list that shows it. A person's message leaves this empty.
+    public string TimerHome { get; set; } = "";
+    public string NoticeType { get; set; } = "";
+    public string NoticeNick { get; set; } = "";
+    public int Bits { get; set; }
+    public int GiftEventTotal { get; set; }
+    public string CommunityGiftId { get; set; } = "";
     private string _icon = "";
     public string Icon
     {

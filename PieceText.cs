@@ -91,11 +91,14 @@ sealed class PieceTemplates : DataTemplateSelector
     public DataTemplate? Name { get; set; }
     public DataTemplate? Link { get; set; }
     public DataTemplate? Picture { get; set; }
+    public DataTemplate? Berry { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container)
     {
         if (item is not ChatPiece piece)
             return base.SelectTemplate(item, container);
+        if (piece.IsBerry)
+            return Berry;
         if (piece.ShowName == Visibility.Visible)
             return Name;
         if (piece.ShowLink == Visibility.Visible)

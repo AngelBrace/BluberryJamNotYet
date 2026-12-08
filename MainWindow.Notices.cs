@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -9,12 +11,17 @@ public partial class MainWindow
 {
     private readonly List<NoticeChoice> _notices = new();
     private readonly List<GiftPing> _gifts = new();
+    private readonly List<GiftPing> _clearedGifts = new();
+    private readonly List<(string Key, GiftPing Ping)> _clearedGiftFolds = new();
+    private readonly Dictionary<string, int> _communityTotals = new(StringComparer.Ordinal);
     private readonly HashSet<string> _giftKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GiftPing> _giftFolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _giftChimed = new(StringComparer.OrdinalIgnoreCase);
     private bool _giftSingle;
     private bool _noticeFilling;
     private string _replyHome = "";
+    private readonly List<ChatMessage> _noticeLog = new();
+    private readonly HashSet<string> _dismissedGiftKeys = new(StringComparer.Ordinal);
 
     private void LoadNotices(List<NoticeChoice>? saved)
     {
@@ -207,7 +214,10 @@ public partial class MainWindow
         var key = "tip\u001f" + nick + "\u001f" + (msg.Time ?? "") + "\u001f" + (msg.Text ?? "");
         if (!_giftKeys.Add(key))
             return;
-        AddReplyButton(nick, FillNoticeReply(reply, nick));
+        var arrived = DateTimeOffset.Now;
+        if (LogStamp.TryRead(msg.Time ?? "", out var stamp))
+            arrived = new DateTimeOffset(DateTime.SpecifyKind(stamp, DateTimeKind.Local));
+        AddReplyButton(nick, FillNoticeReply(reply, nick), noticeId: "tip", arrived: arrived);
     }
 
     private static string? TipNick(string text)
@@ -247,6 +257,11 @@ public partial class MainWindow
     {
         if (line.NoticeId.Length == 0)
             return;
+        var loggedNick = line.NoticeNick.Trim().TrimStart('@');
+        if (loggedNick.Length == 0)
+            loggedNick = "Anonymous";
+        if (NoticeWorthLogging(line.NoticeId))
+            RememberNoticeForLog(line, loggedNick);
         ReadNoticeRows();
         var choice = _notices.FirstOrDefault(item => item.Id.Equals(line.NoticeId, StringComparison.OrdinalIgnoreCase));
         if (choice == null || choice.Reply.Trim().Length == 0)
@@ -265,13 +280,34 @@ public partial class MainWindow
         if (!choice.ReplyOn)
             return;
         var gifts = line.NoticeId is "subgift" or "submysterygift" ? line.GiftCount : 0;
+        var total = GiftEventTotal(line);
         if (_giftSingle && multi)
         {
-            FoldGift(line, nick, gifts);
+            FoldGift(line, nick, gifts, total);
             return;
         }
 
-        AddReplyButton(nick, FillNoticeReply(choice.Reply, nick), gifts);
+        AddReplyButton(
+            nick,
+            FillNoticeReply(choice.Reply, nick),
+            gifts,
+            noticeId: line.NoticeId,
+            arrived: line.At,
+            giftTotal: total,
+            communityId: line.NoticeId == "submysterygift" ? line.CommunityGiftId : "");
+    }
+
+    private int? GiftEventTotal(IrcChatLine line)
+    {
+        if (line.NoticeId != "submysterygift")
+            return null;
+        if (line.MassGiftCount > 0)
+            return line.MassGiftCount;
+        if (line.CommunityGiftId.Length > 0
+            && _communityTotals.TryGetValue(line.CommunityGiftId, out var known)
+            && known > 0)
+            return known;
+        return null;
     }
 
     private static bool IsMultiGift(IrcChatLine line)
@@ -296,7 +332,7 @@ public partial class MainWindow
         return true;
     }
 
-    private void FoldGift(IrcChatLine line, string nick, int giftCount)
+    private void FoldGift(IrcChatLine line, string nick, int giftCount, int? giftTotal)
     {
         var ping = FindFold(line, nick);
         if (ping == null)
@@ -310,11 +346,20 @@ public partial class MainWindow
                 ping.Mass = line.MassGiftCount;
             RememberRecipient(ping, line.Recipient);
             var reply = FoldLine(ping);
-            AddReplyButton(nick, reply, giftCount, wrap: true);
+            AddReplyButton(
+                nick,
+                reply,
+                giftCount,
+                wrap: true,
+                noticeId: line.NoticeId,
+                arrived: line.At,
+                giftTotal: giftTotal,
+                communityId: line.CommunityGiftId);
             ping = _gifts[^1];
             ping.Mass = line.MassGiftCount > 1 ? line.MassGiftCount : ping.Mass;
             ping.Opened = DateTime.UtcNow;
             RememberRecipient(ping, line.Recipient);
+            RememberCommunity(ping, line);
             ShowFold(ping);
             IndexFold(ping, line);
             return;
@@ -323,9 +368,22 @@ public partial class MainWindow
         if (line.MassGiftCount > ping.Mass)
             ping.Mass = line.MassGiftCount;
         RememberRecipient(ping, line.Recipient);
+        RememberCommunity(ping, line);
+        if (giftTotal is int total)
+            SetGiftTotal(ping, total);
         EnsureGiftBadge(ping, giftCount);
         ShowFold(ping);
         IndexFold(ping, line);
+    }
+
+    private static void RememberCommunity(GiftPing ping, IrcChatLine line)
+    {
+        if (line.CommunityGiftId.Length == 0)
+            return;
+        if (ping.CommunityGiftId.Length == 0)
+            ping.CommunityGiftId = line.CommunityGiftId;
+        if (line.NoticeId == "submysterygift")
+            ping.NoticeId = "submysterygift";
     }
 
     private GiftPing? FindFold(IrcChatLine line, string nick)
@@ -379,7 +437,7 @@ public partial class MainWindow
         if (ping.Label != null)
             ping.Label.Text = line;
         if (ping.Button != null)
-            ping.Button.ToolTip = line;
+            ping.Button.ToolTip = GiftTip(ping);
     }
 
     private static void EnsureGiftBadge(GiftPing ping, int giftCount)
@@ -395,17 +453,41 @@ public partial class MainWindow
         face.Children.Insert(0, image);
     }
 
-    private void AddReplyButton(string nick, string reply, int giftCount = 0, bool wrap = false)
+    private void AddReplyButton(
+        string nick,
+        string reply,
+        int giftCount = 0,
+        bool wrap = false,
+        string noticeId = "",
+        DateTimeOffset? arrived = null,
+        int? giftTotal = null,
+        string communityId = "",
+        bool announce = true)
     {
         var ping = new GiftPing
         {
             Nick = nick,
             Reply = reply,
-            Opened = DateTime.UtcNow
+            Opened = DateTime.UtcNow,
+            NoticeId = noticeId ?? "",
+            Arrived = arrived ?? DateTimeOffset.Now,
+            GiftTotal = giftTotal is > 0 ? giftTotal : null,
+            CommunityGiftId = communityId ?? ""
         };
+        ping.Key = GiftButtonKey(ping.NoticeId, ping.Nick, ping.Arrived);
         _gifts.Add(ping);
-        _lastHighlightMode = "gifts";
-        NoteHighlightArrival();
+        if (announce)
+        {
+            _lastHighlightMode = "gifts";
+            NoteHighlightArrival();
+        }
+        var clock = new TextBlock
+        {
+            Text = GiftClock(ping),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        ping.Clock = clock;
         var label = new TextBlock
         {
             Text = wrap ? reply : ping.Nick,
@@ -425,6 +507,9 @@ public partial class MainWindow
             face.Children.Add(image);
         }
 
+        if (wrap)
+            DockPanel.SetDock(clock, Dock.Left);
+        face.Children.Add(clock);
         face.Children.Add(label);
         var button = new Button
         {
@@ -452,13 +537,19 @@ public partial class MainWindow
     {
         if (sender is not Button { Tag: GiftPing ping })
             return;
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+        {
+            ClearGiftButton(ping);
+            return;
+        }
+
         if (ping.Replied)
             return;
         ping.Replied = true;
         if (ping.Label != null)
-            ping.Label.Text = ping.Nick + "  Replied";
+            ping.Label.Text = GiftDoneLabel(ping);
         else if (ping.Button != null)
-            ping.Button.Content = ping.Nick + "  Replied";
+            ping.Button.Content = GiftClock(ping) + "  " + GiftDoneLabel(ping);
         PaintGift(ping);
         CopyToClipboard(ping.Reply);
         PlaceNoticeReply(ping.Reply);
@@ -522,13 +613,13 @@ public partial class MainWindow
         {
             ping.Button.SetResourceReference(Control.BackgroundProperty, "ThemeBar");
             ping.Button.SetResourceReference(Control.ForegroundProperty, "ThemeMuted");
-            ping.Button.ToolTip = "Replied. This one stays here so it is not sent again.";
+            ping.Button.ToolTip = GiftTip(ping);
             return;
         }
 
         ping.Button.Background = Brushes.Orange;
         ping.Button.Foreground = Brushes.Black;
-        ping.Button.ToolTip = ping.Reply;
+        ping.Button.ToolTip = GiftTip(ping);
     }
 
     private void PaintGiftTab()
@@ -553,8 +644,8 @@ public partial class MainWindow
         if (_gifts.Count == 0)
             return "No gifts, subs, or tips yet.";
         return waiting == 0
-            ? "Every gift, sub, and tip is marked Replied."
-            : $"{waiting} replies left. They stay until you click each one.";
+            ? "Every gift, sub, and tip is marked Replied. Hold Shift and click to clear one."
+            : $"{waiting} replies left. Click one to send the reply. Hold Shift and click to clear it.";
     }
 
     private static string FillNoticeReply(string reply, string nick)
@@ -687,15 +778,411 @@ public partial class MainWindow
             .ToList();
     }
 
+    private void RememberCommunityTotal(string communityId, string who, int total)
+    {
+        if (total <= 0)
+            return;
+        if (communityId.Length > 0)
+            _communityTotals[communityId] = total;
+        foreach (var ping in _gifts)
+        {
+            if (ping.NoticeId is not ("submysterygift" or "subgift" or "anonsubgift"))
+                continue;
+            if (ping.GiftTotal is > 0)
+                continue;
+            var idMatch = communityId.Length > 0
+                && ping.CommunityGiftId.Length > 0
+                && ping.CommunityGiftId.Equals(communityId, StringComparison.Ordinal);
+            if (ping.CommunityGiftId.Length > 0 && communityId.Length > 0 && !idMatch)
+                continue;
+            var mystery = ping.NoticeId == "submysterygift"
+                && who.Length > 0
+                && ping.Nick.Equals(who, StringComparison.OrdinalIgnoreCase)
+                && (DateTime.UtcNow - ping.Opened).TotalSeconds < 90;
+            if (!idMatch && !mystery)
+                continue;
+            SetGiftTotal(ping, total);
+        }
+    }
+
+    private void SetGiftTotal(GiftPing ping, int total)
+    {
+        if (total <= 0)
+            return;
+        if (ping.GiftTotal is int have && have > 0)
+            return;
+        ping.GiftTotal = total;
+        if (ping.NoticeId is "subgift" or "anonsubgift")
+            ping.NoticeId = "submysterygift";
+        if (!ping.Replied || ping.Label == null)
+            return;
+        ping.Label.Text = GiftDoneLabel(ping);
+        if (ping.Button != null)
+            ping.Button.ToolTip = GiftTip(ping);
+    }
+
+    private void RefreshGiftClocks()
+    {
+        foreach (var ping in _gifts)
+        {
+            if (ping.Clock != null)
+                ping.Clock.Text = GiftClock(ping);
+            if (ping.Replied && ping.Label == null && ping.Button != null)
+                ping.Button.Content = GiftClock(ping) + "  " + GiftDoneLabel(ping);
+            if (ping.Button != null)
+                ping.Button.ToolTip = GiftTip(ping);
+        }
+    }
+
+    private static string GiftDonePhrase(GiftPing ping)
+    {
+        switch (ping.NoticeId)
+        {
+            case "sub":
+                return "Subscribed";
+            case "resub":
+                return "Resubbed";
+            case "subgift":
+            case "anonsubgift":
+            case "submysterygift":
+            case "standardpayforward":
+            case "communitypayforward":
+                if (ping.GiftTotal is int count && count > 0)
+                    return count == 1 ? "Gifted 1 sub" : "Gifted " + count + " subs";
+                return "Gifted";
+            case "giftpaidupgrade":
+            case "anongiftpaidupgrade":
+                return "Continued";
+            case "primepaidupgrade":
+                return "Upgraded";
+            default:
+                return "Replied";
+        }
+    }
+
+    private static string GiftDoneLabel(GiftPing ping)
+    {
+        var phrase = GiftDonePhrase(ping);
+        return ping.Nick.Length == 0 ? phrase : ping.Nick + "  " + phrase;
+    }
+
+    private static string GiftClock(GiftPing ping)
+    {
+        var local = ping.Arrived.ToLocalTime();
+        return local.ToString(LogStamp.TwelveHour ? "h:mm:ss tt" : "HH:mm:ss", CultureInfo.InvariantCulture);
+    }
+
+    private static string GiftTip(GiftPing ping)
+    {
+        var when = GiftClock(ping);
+        if (!ping.Replied)
+            return when + "  " + ping.Reply + "\nHold Shift and click to clear it.";
+        return when + "  " + GiftDonePhrase(ping) + ". This one stays here so it is not sent again.\nHold Shift and click to clear it.";
+    }
+
+    private void RememberNoticeForLog(IrcChatLine line, string nick)
+    {
+        if (!_saveDailyLogs)
+            return;
+        var noticeId = line.NoticeId ?? "";
+        if (noticeId.Length == 0)
+            return;
+        var at = line.At.ToLocalTime().DateTime;
+        if (NoticeAlreadyLogged(nick, at, noticeId))
+            return;
+        var text = (line.Text ?? "").Trim();
+        if (text.Length == 0)
+            return;
+        var msg = new ChatMessage
+        {
+            Platform = "twitch",
+            User = nick.Equals("Anonymous", StringComparison.OrdinalIgnoreCase) ? "Anonymous" : nick,
+            Text = text,
+            Time = at.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+            ChannelRole = "system",
+            NoticeType = CanonicalNoticeType(noticeId),
+            NoticeNick = nick
+        };
+        _noticeLog.Add(msg);
+        ChatLog.Enqueue(msg);
+        if (!_historyReady)
+            return;
+        ApplyLook(msg);
+        if (QueueUnseenHighlight(msg, remember: true))
+            NoteHighlightArrival();
+    }
+
+    private bool NoticeAlreadyLogged(string nick, DateTime at, string noticeId)
+    {
+        var family = NoticeFamily(noticeId);
+        bool Same(ChatMessage msg)
+        {
+            if (!LogStamp.TryRead(msg.Time, out var stamp) || Math.Abs((stamp - at).TotalSeconds) > 90)
+                return false;
+            var id = NoticeIdFrom(msg);
+            if (id.Length == 0 || NoticeFamily(id) != family)
+                return false;
+            if (string.Equals(msg.User, nick, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (string.Equals(msg.NoticeNick, nick, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return TrySubGiftActor(msg.Text ?? "", out var actor) && actor.Equals(nick, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var start = Math.Max(0, Messages.Count - 400);
+        for (var i = Messages.Count - 1; i >= start; i--)
+        {
+            if (Same(Messages[i]))
+                return true;
+        }
+
+        foreach (var msg in _noticeLog)
+        {
+            if (Same(msg))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string CanonicalNoticeType(string noticeId) => noticeId.ToLowerInvariant() switch
+    {
+        "subgift" or "anonsubgift" => "sub_gift",
+        "submysterygift" => "community_sub_gift",
+        "giftpaidupgrade" or "anongiftpaidupgrade" => "gift_paid_upgrade",
+        "bitsbadgetier" => "bits_badge_tier",
+        _ => noticeId
+    };
+
+    private static bool NoticeWorthLogging(string noticeId) =>
+        NoticeFamily(noticeId) is "sub" or "raid" or "announcement" or "bits";
+
+    private static string NoticeFamily(string noticeId) => noticeId.ToLowerInvariant() switch
+    {
+        "sub" or "resub" or "subgift" or "anonsubgift" or "submysterygift"
+            or "giftpaidupgrade" or "anongiftpaidupgrade" or "primepaidupgrade"
+            or "standardpayforward" or "communitypayforward"
+            or "sub_gift" or "community_sub_gift" or "gift_paid_upgrade"
+            or "shared_chat_sub" or "shared_chat_resub" or "shared_chat_sub_gift"
+            or "shared_chat_community_sub_gift" or "shared_chat_gift_paid_upgrade" => "sub",
+        "raid" or "unraid" or "shared_chat_raid" => "raid",
+        "announcement" or "shared_chat_announcement" => "announcement",
+        "bitsbadgetier" or "bits_badge_tier" or "shared_chat_bits_badge_tier" => "bits",
+        _ => noticeId.ToLowerInvariant()
+    };
+
+    private static string NoticeIdFrom(ChatMessage msg)
+    {
+        var kind = (msg.NoticeType ?? "").Trim();
+        if (kind.Length > 0)
+        {
+            foreach (var item in Notices.Kinds)
+            {
+                if (item.Id.Equals(kind, StringComparison.OrdinalIgnoreCase))
+                    return item.Id;
+            }
+
+            var mapped = kind switch
+            {
+                "sub" or "shared_chat_sub" => "sub",
+                "resub" or "shared_chat_resub" => "resub",
+                "sub_gift" or "shared_chat_sub_gift" => "subgift",
+                "community_sub_gift" or "shared_chat_community_sub_gift" => "submysterygift",
+                "gift_paid_upgrade" or "shared_chat_gift_paid_upgrade" => "giftpaidupgrade",
+                "raid" or "shared_chat_raid" => "raid",
+                "announcement" or "shared_chat_announcement" => "announcement",
+                "bits_badge_tier" or "shared_chat_bits_badge_tier" => "bitsbadgetier",
+                _ => ""
+            };
+            if (mapped.Length > 0)
+                return mapped;
+        }
+
+        if (!msg.IsSystemNotice)
+            return "";
+        var text = msg.Text ?? "";
+        if (text.Contains(" is raiding", StringComparison.OrdinalIgnoreCase) || text.Equals("A raid.", StringComparison.OrdinalIgnoreCase))
+            return "raid";
+        if (text.StartsWith("Announcement.", StringComparison.OrdinalIgnoreCase))
+            return "announcement";
+        if (text.Contains("gift", StringComparison.OrdinalIgnoreCase) && text.Contains("sub", StringComparison.OrdinalIgnoreCase))
+        {
+            if (text.StartsWith("an anonymous", StringComparison.OrdinalIgnoreCase))
+                return "anonsubgift";
+            if (text.Contains("is gifting", StringComparison.OrdinalIgnoreCase) || text.Contains("community", StringComparison.OrdinalIgnoreCase))
+                return "submysterygift";
+            return "subgift";
+        }
+
+        if (text.Contains("resubscribed", StringComparison.OrdinalIgnoreCase))
+            return "resub";
+        if (text.Contains("subscribed", StringComparison.OrdinalIgnoreCase))
+            return "sub";
+        return "";
+    }
+
+    private static string GiftButtonKey(string noticeId, string nick, DateTimeOffset arrived)
+    {
+        var local = arrived.ToLocalTime();
+        return NoticeFamily(noticeId)
+            + "\u001f"
+            + (nick ?? "").Trim().TrimStart('@').ToLowerInvariant()
+            + "\u001f"
+            + local.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture);
+    }
+
+    private void RestoreGiftButtons(IReadOnlyList<ChatMessage> lines)
+    {
+        ReadNoticeRows();
+        foreach (var msg in lines)
+        {
+            var noticeId = NoticeIdFrom(msg);
+            if (noticeId.Length == 0 || !LogStamp.TryRead(msg.Time, out var at))
+                continue;
+            var nick = NoticeButtonNick(msg, noticeId);
+            if (nick.Length == 0)
+                continue;
+            var when = new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Local));
+            var key = GiftButtonKey(noticeId, nick, when);
+            if (_dismissedGiftKeys.Contains(key) || _gifts.Any(ping => ping.Key == key))
+                continue;
+            var choice = _notices.FirstOrDefault(item => item.Id.Equals(noticeId, StringComparison.OrdinalIgnoreCase));
+            if (choice == null || !choice.ReplyOn || choice.Reply.Trim().Length == 0)
+                continue;
+            AddReplyButton(
+                nick,
+                FillNoticeReply(choice.Reply, nick),
+                GiftCountFrom(msg),
+                noticeId: noticeId,
+                arrived: when,
+                announce: false);
+        }
+    }
+
+    private static string NoticeButtonNick(ChatMessage msg, string noticeId)
+    {
+        if (TrySubGiftActor(msg.Text ?? "", out var actor) && actor.Length > 0)
+            return actor.Equals("anonymous", StringComparison.OrdinalIgnoreCase) ? "Anonymous" : actor;
+        var user = (msg.User ?? "").Trim().TrimStart('@');
+        if (user.Length == 0 || user.Equals("System", StringComparison.OrdinalIgnoreCase))
+            return noticeId.StartsWith("anon", StringComparison.OrdinalIgnoreCase) ? "Anonymous" : "";
+        return user;
+    }
+
+    private static int GiftCountFrom(ChatMessage msg)
+    {
+        var text = msg.Text ?? "";
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"\b(\d+)\s+subs?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (match.Success && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count > 0)
+            return count;
+        return 0;
+    }
+
+    private void TrimGiftButtons()
+    {
+        for (var i = _gifts.Count - 1; i >= 0; i--)
+        {
+            var ping = _gifts[i];
+            var key = ping.Key.Length > 0 ? ping.Key : GiftButtonKey(ping.NoticeId, ping.Nick, ping.Arrived);
+            var at = ping.Arrived.ToLocalTime().DateTime;
+            if (_dismissedGiftKeys.Contains(key) || (ping.Arrived.Year >= 2000 && at < _windowStart))
+                DropGiftButton(ping);
+        }
+
+        if (_gifts.Count == 0 && _highlightFeed == "gifts")
+            GiftHost.Visibility = Visibility.Collapsed;
+    }
+
+    private void ClearGiftButton(GiftPing ping)
+    {
+        var key = ping.Key.Length > 0 ? ping.Key : GiftButtonKey(ping.NoticeId, ping.Nick, ping.Arrived);
+        if (key.Length > 0)
+            _dismissedGiftKeys.Add(key);
+        DropGiftButton(ping);
+        if (_gifts.Count == 0 && _highlightFeed == "gifts")
+            GiftHost.Visibility = Visibility.Collapsed;
+        if (_currentTab == "highlights" && _highlightFeed == "gifts")
+            HighlightFeedStatus.Text = HighlightFeedText();
+        NoteHighlightArrival();
+        StatusText.Text = "Cleared 1.";
+    }
+
+    private void ClearGiftButtons()
+    {
+        _gifts.Clear();
+        _giftFolds.Clear();
+        _giftChimed.Clear();
+        GiftButtons.Children.Clear();
+        if (_highlightFeed == "gifts")
+            GiftHost.Visibility = Visibility.Collapsed;
+    }
+
+    // Puts reply buttons back after Gifts/Subs Clear. Shift+Reset rebuild drops this undo.
+    private int RestoreClearedGifts()
+    {
+        var back = _clearedGifts.Count;
+        foreach (var ping in _clearedGifts)
+        {
+            var key = ping.Key.Length > 0 ? ping.Key : GiftButtonKey(ping.NoticeId, ping.Nick, ping.Arrived);
+            if (key.Length > 0)
+                _dismissedGiftKeys.Remove(key);
+            if (_gifts.Any(item => ReferenceEquals(item, ping)))
+                continue;
+            _gifts.Add(ping);
+            if (ping.Button != null && ping.Button.Parent == null)
+                GiftButtons.Children.Add(ping.Button);
+        }
+
+        foreach (var (key, ping) in _clearedGiftFolds)
+        {
+            if (_gifts.Contains(ping))
+                _giftFolds[key] = ping;
+        }
+
+        _clearedGifts.Clear();
+        _clearedGiftFolds.Clear();
+        if (_gifts.Count > 0 && _highlightFeed == "gifts")
+            GiftHost.Visibility = Visibility.Visible;
+        return back;
+    }
+
+    private void ForgetClearedGifts()
+    {
+        _clearedGifts.Clear();
+        _clearedGiftFolds.Clear();
+    }
+
+    private void DropGiftButton(GiftPing ping)
+    {
+        _gifts.Remove(ping);
+        if (ping.Button != null)
+            GiftButtons.Children.Remove(ping.Button);
+        var drop = new List<string>();
+        foreach (var pair in _giftFolds)
+        {
+            if (ReferenceEquals(pair.Value, ping))
+                drop.Add(pair.Key);
+        }
+
+        foreach (var key in drop)
+            _giftFolds.Remove(key);
+    }
+
     private sealed class GiftPing
     {
+        public string Key { get; set; } = "";
         public string Nick { get; init; } = "";
         public string Reply { get; set; } = "";
+        public string NoticeId { get; set; } = "";
+        public string CommunityGiftId { get; set; } = "";
+        public int? GiftTotal { get; set; }
         public int Mass { get; set; }
         public DateTime Opened { get; set; }
+        public DateTimeOffset Arrived { get; set; }
         public List<string> Recipients { get; } = new();
         public bool Replied { get; set; }
         public Button? Button { get; set; }
         public TextBlock? Label { get; set; }
+        public TextBlock? Clock { get; set; }
     }
 }

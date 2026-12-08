@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace BluberryJam;
 
@@ -19,6 +20,10 @@ public partial class MainWindow
     private bool _ircLiveQueued;
     private bool _ircFlushing;
     private bool _ircLiveFollow = true;
+    private DispatcherTimer? _ircFillTimer;
+    private DispatcherTimer? _ircFreshTimer;
+    private DateTime _ircFillFloor;
+    private bool _ircFreshPending;
 
     private static readonly string[] IrcDefaultNames =
     {
@@ -28,6 +33,8 @@ public partial class MainWindow
 
     private void AddIrcChat(IrcChatLine line, bool live)
     {
+        if (live && line.Kind is IrcChatKind.Join or IrcChatKind.Part)
+            NoteOwnerIrcRoom(line);
         if (line.Kind == IrcChatKind.Join && !IrcComposer.ShowJoins)
             return;
         if (line.Kind == IrcChatKind.Part && !IrcComposer.ShowParts)
@@ -121,6 +128,25 @@ public partial class MainWindow
             : $"{Messages.Count} messages";
     }
 
+    private void NoteOwnerIrcRoom(IrcChatLine line)
+    {
+        if (!_forgetMeNot || !_historyReady || _buttonsWaiting)
+            return;
+        if (line.Kind is not (IrcChatKind.Join or IrcChatKind.Part))
+            return;
+        PinForgetOwners();
+        var display = (line.Display ?? "").Trim();
+        var login = (line.Login ?? "").Trim();
+        if (!_forgetTwitch.IsOwnerName(display) && !_forgetTwitch.IsOwnerName(login))
+            return;
+        var msg = BuildIrcMessage(line);
+        if (string.IsNullOrWhiteSpace(msg.User))
+            msg.User = display.Length > 0 ? display : login;
+        if (string.IsNullOrWhiteSpace(msg.Login))
+            msg.Login = login.Length > 0 ? login : display;
+        NoteForgetLive(msg);
+    }
+
     private void PresentIrcLive(IrcChatLine line)
     {
         var msg = BuildIrcMessage(line);
@@ -150,7 +176,11 @@ public partial class MainWindow
         foreach (var line in history)
             AddIrcChat(line, live: false);
         MergeSplashHarvest();
+        FillIrcFromMessages(quiet: true);
         RenumberIrcRows();
+        RestoreIrcTimerLines();
+        ShowHeldTimerLines();
+        _ircFreshPending = true;
         if (IsNearBottom(TwitchIrcList))
             ScrollListToEnd(TwitchIrcList);
     }
@@ -160,33 +190,169 @@ public partial class MainWindow
         if (!_harvestIrcPending)
             return;
         _harvestIrcPending = false;
-        foreach (var msg in _splashHarvest)
+        AddIrcTwins(_splashHarvest, DateTime.MinValue, DateTime.MaxValue);
+        _splashHarvest.Clear();
+    }
+
+    private void StartIrcFill()
+    {
+        if (_ircFillTimer != null)
+            return;
+        _ircFillTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        _ircFillTimer.Tick += (_, _) =>
         {
-            if (IrcHasLine(msg))
+            _ircFillTimer.Interval = TimeSpan.FromSeconds(60);
+            if (!_appClosing)
+                FillIrcFromMessages(quiet: true);
+        };
+        _ircFillTimer.Start();
+    }
+
+    private void FillIrcSoon(int delayMs)
+    {
+        if (_ircFillTimer == null)
+            return;
+        _ircFillTimer.Stop();
+        _ircFillTimer.Interval = TimeSpan.FromMilliseconds(delayMs);
+        _ircFillTimer.Start();
+    }
+
+    private int FillIrcFromMessages(bool quiet = false)
+    {
+        if (!_showIrc || !IrcExtension.Installed || _irc == null || TwitchIrcList.ItemsSource != _ircRows)
+            return 0;
+        if (_ircRows.Count == 0 || !LogStamp.TryRead(_ircRows[0].Time ?? "", out var oldest))
+            return 0;
+        var floor = oldest > _ircFillFloor ? oldest : _ircFillFloor;
+        var ceiling = DateTime.Now.AddSeconds(-30);
+        var followIrc = IsNearBottom(TwitchIrcList);
+        var followDuo = _duoTwitchChat && IsNearBottom(DuoTwitchList);
+        var added = AddIrcTwins(Messages.Where(msg => !msg.FromIrc), floor, ceiling);
+        if (added == 0)
+            return 0;
+        RenumberIrcRows();
+        if (followIrc)
+            ScrollListToEnd(TwitchIrcList);
+        if (followDuo)
+            ScrollListToEnd(DuoTwitchList);
+        RefreshIrcRowsSoon(300);
+        var tell = !quiet || _currentTab is "twitch-irc" or "twitch-chat";
+        if (tell)
+            StatusText.Text = added == 1 ? "IRC chat filled 1 line from Messages." : $"IRC chat filled {added} lines from Messages.";
+        return added;
+    }
+
+    private int AddIrcTwins(IEnumerable<ChatMessage> source, DateTime floor, DateTime ceiling)
+    {
+        var index = IrcTwinIndex();
+        var added = 0;
+        foreach (var msg in source.ToList())
+        {
+            if (!msg.Platform.Equals("twitch", StringComparison.OrdinalIgnoreCase)
+                || msg.IsSystemNotice
+                || string.IsNullOrWhiteSpace(msg.User)
+                || !LogStamp.TryRead(msg.Time ?? "", out var at)
+                || at < floor
+                || at > ceiling
+                || HasIrcTwin(index, msg, at))
                 continue;
-            var known = KnownIrcColor(msg.User);
-            var row = new ChatMessage
-            {
-                Platform = "twitch",
-                FromIrc = true,
-                Login = (msg.User ?? "").ToLowerInvariant(),
-                IrcMine = IsIrcMineName(msg.User ?? ""),
-                User = msg.User ?? "",
-                Text = msg.Text,
-                Time = msg.Time,
-                NameColor = known.Length > 0 ? known : msg.NameColor,
-                SubYears = msg.SubYears,
-                ReplyUser = msg.ReplyUser,
-                ReplyText = msg.ReplyText,
-                Badges = msg.Badges,
-                Parts = msg.Parts,
-                ChannelRole = msg.ChannelRole
-            };
-            ApplyLook(row);
+            var row = IrcRowFromChat(msg);
             AppendIrcRow(row, scroll: false);
+            foreach (var key in IrcTwinKeys(row))
+                AddTwinTime(index, key, at);
+            added++;
         }
 
-        _splashHarvest.Clear();
+        return added;
+    }
+
+    private ChatMessage IrcRowFromChat(ChatMessage msg)
+    {
+        var known = KnownIrcColor(msg.User);
+        var row = new ChatMessage
+        {
+            Platform = "twitch",
+            FromIrc = true,
+            Login = string.IsNullOrEmpty(msg.Login) ? (msg.User ?? "").ToLowerInvariant() : msg.Login,
+            IrcMine = IsIrcMineName(msg.User ?? ""),
+            User = msg.User ?? "",
+            Text = msg.Text,
+            Time = msg.Time,
+            NameColor = known.Length > 0 ? known : msg.NameColor,
+            SubYears = msg.SubYears,
+            ReplyUser = msg.ReplyUser,
+            ReplyText = msg.ReplyText,
+            Badges = msg.Badges,
+            Parts = msg.Parts,
+            ChannelRole = msg.ChannelRole
+        };
+        ApplyLook(row);
+        return row;
+    }
+
+    private Dictionary<string, List<DateTime>> IrcTwinIndex()
+    {
+        var index = new Dictionary<string, List<DateTime>>(StringComparer.Ordinal);
+        foreach (var row in _ircRows)
+        {
+            if (row.ChannelRole is "irc-join" or "irc-part" || !LogStamp.TryRead(row.Time ?? "", out var at))
+                continue;
+            foreach (var key in IrcTwinKeys(row))
+                AddTwinTime(index, key, at);
+        }
+
+        return index;
+    }
+
+    private static void AddTwinTime(Dictionary<string, List<DateTime>> index, string key, DateTime at)
+    {
+        if (!index.TryGetValue(key, out var times))
+        {
+            times = new List<DateTime>();
+            index[key] = times;
+        }
+
+        times.Add(at);
+    }
+
+    private static bool HasIrcTwin(Dictionary<string, List<DateTime>> index, ChatMessage msg, DateTime at)
+    {
+        foreach (var key in IrcTwinKeys(msg))
+        {
+            if (index.TryGetValue(key, out var times) && times.Any(time => Math.Abs((time - at).TotalSeconds) <= 120))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<string> IrcTwinKeys(ChatMessage msg)
+    {
+        var text = string.Concat((msg.Text ?? "").Where(c => !char.IsWhiteSpace(c)));
+        var user = (msg.User ?? "").Trim().TrimStart('@').ToLowerInvariant();
+        if (user.Length > 0)
+            yield return user + "\u001f" + text;
+        var login = (msg.Login ?? "").Trim().ToLowerInvariant();
+        if (login.Length > 0 && login != user)
+            yield return login + "\u001f" + text;
+    }
+
+    private void RefreshIrcRowsSoon(int delayMs = 1500)
+    {
+        if (_ircFreshTimer == null)
+        {
+            _ircFreshTimer = new DispatcherTimer();
+            _ircFreshTimer.Tick += (_, _) =>
+            {
+                _ircFreshTimer.Stop();
+                if (!_appClosing)
+                    RestyleIrcNow();
+            };
+        }
+
+        _ircFreshTimer.Stop();
+        _ircFreshTimer.Interval = TimeSpan.FromMilliseconds(delayMs);
+        _ircFreshTimer.Start();
     }
 
     private string KnownIrcColor(string? user)
@@ -256,7 +422,15 @@ public partial class MainWindow
             msg.SetListNumber(0);
         _ircRows.Insert(IrcRowIndex(msg), msg);
         while (_ircRows.Count > IrcRowLimit)
+        {
+            var gone = _ircRows[0];
             _ircRows.RemoveAt(0);
+            if (gone.TimerHome.Length > 0)
+            {
+                _timerLines.Remove(gone);
+                _timerPlaced.Remove(gone);
+            }
+        }
 
         if (scroll && IsNearBottom(TwitchIrcList))
         {

@@ -42,14 +42,16 @@ Repo: https://github.com/AngelBrace/BluberryJam
 - Me and Also Known As are painted in the line, like a highlight word. Your own nick keeps its normal color.
 - Channel name paints green when that toggle is on.
 - Highlights and chimes only come from the chat you are watching. A YouTube line stays quiet while Twitch or IRC is the open window.
-- Clear and Remove drop the paint.
+- System keeps the notice text. The gift button stays on Gifts/Subs. Shift+left-click clears a highlight row or a gift button. A plain click on a gift button still puts the reply in the chat line. Redeems, polls, predictions, hype trains, and the separate cheer feed need the channel owner. Chat, raids, announcements, public cheers, and moderation notices still show for a normal viewer.
 
 ## ForgetMeNot
 
-- Set replays the log from the chosen hour and reports hello and goodbye counts.
+- Set starts a 24-hour day. At that hour the next day, the other buttons clear. A live Twitch stream holds the day, and the buttons stay until 15 minutes after the stream ends.
+- Shift+Reset rebuilds the buttons and Highlights from the log. A plain Reset does not.
+- The channel owner is always button 1 in the blue Greeted column. The button is gold while they are in the room, and blue when they are not.
+- Copy/Enter chooses the green button. Copy copies the line. Enter sends it.
 - Green is a new arrival. Blue is a hello. Magenta is a goodbye.
 - A newbie with no badges is caught the same as anyone else. A gift sub does not hide them.
-- Midnight rolls the clock to today's same hour and rescans.
 - Panel buttons stay a fixed height. Clear, Desktop, and X sit on the top row.
 
 ## Layout and windows
@@ -73,9 +75,9 @@ Repo: https://github.com/AngelBrace/BluberryJam
 
 ## Notes and nick menu
 
-- Right-click a nick in chat, in the nicklist, or on an `@mention` opens the same menu.
+- Right-click a nick in chat or in the nick list, or any @name in a chat line, opens the same menu. Your own nick does not. Shift+right-click a ForgetMeNot name opens that menu.
 - Nicklist badges have a tooltip.
-- Chatter Note is the only note. One card per nick: Friend, Nice, Naughty, and a text box.
+- One card per nick. It shows the color, the word count, first and last seen, and the badges. Also known as is the same list as the ScratchPad note. Friend, Nice, and Naughty sit on the card.
 - It shows `@nick`, follows the theme, and Esc closes it.
 - Saved in `Documents/BluberryJam/notes.json`.
 - Current Messages title is `@nick Current Messages`, with Words spoken on the right in small grey.
