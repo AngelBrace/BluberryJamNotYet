@@ -1,7 +1,7 @@
 # BluberryJam Improvements
 
 A summary of the work on BluberryJam (Twitch + YouTube chat, .NET 8 WPF, WebView2).  
-Repo: https://github.com/AngelBrace/BluberryJam
+Repo: https://github.com/AngelBrace/BluberryJamNotYet
 
 ## Chat feed
 
