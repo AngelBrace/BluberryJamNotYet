@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -158,9 +160,34 @@ public sealed class EventSubClient : IAsyncDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (ct.IsCancellationRequested || RemoteClosed(ex))
+                return "";
             Logger.Log(ex);
         }
         return "";
+    }
+
+    private static bool RemoteClosed(Exception ex)
+    {
+        for (Exception? cur = ex; cur != null; cur = cur.InnerException)
+        {
+            if (cur is WebSocketException)
+                return true;
+            if (cur is SocketException socket)
+            {
+                if (socket.ErrorCode == 10054 || socket.SocketErrorCode == SocketError.ConnectionReset)
+                    return true;
+                continue;
+            }
+            if (cur is IOException)
+                return true;
+            var msg = cur.Message ?? "";
+            if (msg.Contains("closed the WebSocket connection", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("forcibly closed", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 
     private string Handle(string json, IrcCredential cred, string broadcasterId, string userId, bool carry, ref TimeSpan window)

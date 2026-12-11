@@ -203,6 +203,7 @@ public partial class MainWindow
 
     private void BrowserSurfaceChanged(WebView2 view)
     {
+        NoteRecordingNavigation(view);
         if (!ReferenceEquals(view, ActiveBrowserView()))
             return;
         var source = view.CoreWebView2?.Source ?? "";
@@ -423,23 +424,91 @@ public partial class MainWindow
 
     private void EnsureBubbleBookmarks()
     {
-        PointBubble("Chat Bubbles", "ChatBubbles.html");
-        PointBubble("Word Bubbles", "WordBubbles.html");
+        PointBubble("Chat Bubbles", "ChatBubbles.html", "ChatBubbles.html#chat");
+        PointBubble("Word Bubbles", "WordBubbles.html", "ChatBubbles.html#words");
     }
 
-    private void PointBubble(string title, string file)
+    private void PointBubble(string title, string matchFile, string target)
     {
-        var path = BubblePath(file);
-        var url = new Uri(path).AbsoluteUri;
+        var hashAt = target.IndexOf('#');
+        var file = hashAt >= 0 ? target[..hashAt] : target;
+        var url = new Uri(BubblePath(file)).AbsoluteUri + (hashAt >= 0 ? target[hashAt..] : "");
         var existing = _bookmarks.FirstOrDefault(item =>
-            item.Title.Equals(title, StringComparison.OrdinalIgnoreCase)
-            || Path.GetFileName(item.Url).Equals(file, StringComparison.OrdinalIgnoreCase));
+            item.Title.Equals(title, StringComparison.OrdinalIgnoreCase));
+        if (existing == null)
+        {
+            existing = _bookmarks.FirstOrDefault(item =>
+                BookmarkFileName(item.Url).Equals(matchFile, StringComparison.OrdinalIgnoreCase)
+                && !IsOtherBubble(title, item));
+        }
+        if (existing == null && title.Equals("Word Bubbles", StringComparison.OrdinalIgnoreCase))
+        {
+            existing = _bookmarks.FirstOrDefault(item =>
+                IsWordBubbleTarget(item.Url)
+                && !item.Title.Equals("Chat Bubbles", StringComparison.OrdinalIgnoreCase));
+        }
         if (existing != null)
         {
             existing.Url = url;
             return;
         }
         _bookmarks.Add(new BrowserBookmark { Title = title, Url = url });
+    }
+
+    private static bool IsOtherBubble(string title, BrowserBookmark item)
+    {
+        if (title.Equals("Chat Bubbles", StringComparison.OrdinalIgnoreCase))
+            return item.Title.Equals("Word Bubbles", StringComparison.OrdinalIgnoreCase) || IsWordBubbleTarget(item.Url);
+        if (title.Equals("Word Bubbles", StringComparison.OrdinalIgnoreCase))
+            return item.Title.Equals("Chat Bubbles", StringComparison.OrdinalIgnoreCase);
+        return false;
+    }
+
+    private static string BookmarkFileName(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return "";
+        var cut = url;
+        var hash = cut.IndexOf('#');
+        if (hash >= 0)
+            cut = cut[..hash];
+        var query = cut.IndexOf('?');
+        if (query >= 0)
+            cut = cut[..query];
+        if (Uri.TryCreate(cut, UriKind.Absolute, out var uri))
+            return Path.GetFileName(uri.LocalPath);
+        return Path.GetFileName(cut);
+    }
+
+    private static bool IsWordBubbleTarget(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+        var hashAt = url.IndexOf('#');
+        if (hashAt >= 0)
+        {
+            var hash = url[(hashAt + 1)..];
+            if (hash.Equals("words", StringComparison.OrdinalIgnoreCase)
+                || hash.Equals("word", StringComparison.OrdinalIgnoreCase)
+                || hash.Equals("wordbubbles", StringComparison.OrdinalIgnoreCase)
+                || hash.Equals("word-bubbles", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        var queryAt = url.IndexOf('?');
+        if (queryAt < 0)
+            return false;
+        var end = hashAt > queryAt ? hashAt : url.Length;
+        var query = url.Substring(queryAt + 1, end - queryAt - 1);
+        foreach (var part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var bits = part.Split('=', 2);
+            if (bits.Length == 2
+                && bits[0].Equals("tab", StringComparison.OrdinalIgnoreCase)
+                && (bits[1].Equals("words", StringComparison.OrdinalIgnoreCase)
+                    || bits[1].Equals("word", StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+        return false;
     }
 
     private static string BubblePath(string file)
@@ -664,9 +733,20 @@ public partial class MainWindow
 
     private void ShowBrowserSurface(string id)
     {
-        BrowserView.Visibility = id == "browser" ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var side in _sideBrowsers)
-            side.View.Visibility = side.Id == id ? Visibility.Visible : Visibility.Collapsed;
+        if (_playingRecording)
+        {
+            BrowserView.Visibility = Visibility.Collapsed;
+            foreach (var side in _sideBrowsers)
+                side.View.Visibility = Visibility.Collapsed;
+            RecordingPlayer.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            BrowserView.Visibility = id == "browser" ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var side in _sideBrowsers)
+                side.View.Visibility = side.Id == id ? Visibility.Visible : Visibility.Collapsed;
+            RecordingPlayer.Visibility = Visibility.Collapsed;
+        }
         if (id != _currentTab)
             return;
         BrowserClose.Visibility = id.StartsWith("browser-", StringComparison.Ordinal)
@@ -677,6 +757,7 @@ public partial class MainWindow
             BrowserAddress.Text = core?.Source ?? "";
         BrowserBack.IsEnabled = core?.CanGoBack == true;
         BrowserForward.IsEnabled = core?.CanGoForward == true;
+        RefreshRecordingList(null);
     }
 
     private void HighlightSideBrowsers(string id)
@@ -853,7 +934,6 @@ public partial class MainWindow
     [
         ("uBlock0.chromium", "uBlock Origin"),
         ("ChromeExtension", "SponsorBlock for YouTube - Skip Sponsorships"),
-        ("darkreader-chrome-mv3", "Dark Reader"),
         ("return-youtube-dislike-chrome-4.1.2", "Return YouTube Dislike")
     ];
 

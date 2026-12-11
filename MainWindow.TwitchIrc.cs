@@ -11,12 +11,17 @@ namespace BluberryJam;
 
 public partial class MainWindow
 {
-    private const int IrcRowLimit = 1000; // same data window as MaxLiveMessages
     private readonly ObservableCollection<ChatMessage> _ircRows = new();
     private int _ircNumber;
+    private int _ircNumberHold;
+    private bool _ircNumbering;
     private int _ircWaiting;
     private readonly List<IrcChatLine> _ircLiveBatch = new();
     private readonly HashSet<string> _ircSeen = new();
+    // Lines shown the moment Enter sends. The room echo replaces each one.
+    private readonly List<ChatMessage> _ircLocalEcho = new();
+    private ChatMessage? _ownReveal;
+    private bool _ownRevealLive;
     private bool _ircLiveQueued;
     private bool _ircFlushing;
     private bool _ircLiveFollow = true;
@@ -44,14 +49,17 @@ public partial class MainWindow
 
         if (live)
         {
-            // Own lines show at once. Everyone else waits for the batch.
-            if (line.Self || IsIrcMine(line))
+            // A send joins the scroll now. Everyone else waits for the batch.
+            if (line.Self)
+            {
+                ShowOwnSend(line);
+                return;
+            }
+            if (IsIrcMine(line))
             {
                 PresentIrcLive(line);
                 if (IsNearBottom(TwitchIrcList))
-                {
                     ScrollListToEnd(TwitchIrcList);
-                }
                 return;
             }
             QueueIrcLive(line);
@@ -94,6 +102,7 @@ public partial class MainWindow
         _batchFollowUser = UserPanel.Visibility == Visibility.Visible && IsNearBottom(UserList);
         _batchFollowHighlights = IsNearBottom(HighlightFeedList);
         _batchShowLatest = false;
+        HoldIrcNumbers();
         try
         {
             foreach (var line in lines)
@@ -103,6 +112,7 @@ public partial class MainWindow
         {
             _ircFlushing = false;
             _liveBatch = false;
+            ReleaseIrcNumbers();
         }
 
         ShowIrcLatest();
@@ -152,9 +162,348 @@ public partial class MainWindow
         var msg = BuildIrcMessage(line);
         if (line.Kind == IrcChatKind.Notice)
             NoteIrcNotice(msg);
-        AppendIrcRow(msg, scroll: false, countAway: !_ircLiveFollow);
-        if (msg.IrcMention && !msg.IrcMine && _highlightSounds)
+        if (line.Kind is IrcChatKind.Message or IrcChatKind.Action)
+        {
+            if (line.Self)
+            {
+                // The room echo can land first. Do not add a second copy of it.
+                if (!OwnSendAlreadyShown(msg))
+                {
+                    AppendIrcRow(msg, scroll: false, countAway: false);
+                    RememberLocalEcho(msg);
+                }
+            }
+            else if (TryTakeLocalEcho(msg, out var local))
+                PlaceRealEcho(local, msg);
+            else
+                AppendIrcRow(msg, scroll: false, countAway: !_ircLiveFollow);
+        }
+        else
+            AppendIrcRow(msg, scroll: false, countAway: !_ircLiveFollow);
+        if (msg.IrcMention && !msg.IrcMine && _ircMentionSounds)
             Highlights.PlayNotes(new[] { Highlights.NoteForColor("Green") });
+    }
+
+    private void ClearIrcLocalEcho() => _ircLocalEcho.Clear();
+
+    private void RememberLocalEcho(ChatMessage msg)
+    {
+        PruneLocalEchoes();
+        _ircLocalEcho.Add(msg);
+    }
+
+    private void PruneLocalEchoes()
+    {
+        var now = DateTime.Now;
+        for (var i = _ircLocalEcho.Count - 1; i >= 0; i--)
+        {
+            var row = _ircLocalEcho[i];
+            if (!_ircRows.Contains(row)
+                || (LogStamp.TryRead(row.Time, out var at) && (now - at).TotalMinutes > 2))
+                _ircLocalEcho.RemoveAt(i);
+        }
+    }
+
+    // The optimistic row is already on screen. Drop it and put the room copy
+    // at that copy's server time, shifting every later row down. The right-hand
+    // number is the list place, so the insert renumbers the rows under it.
+    private void PlaceRealEcho(ChatMessage local, ChatMessage real)
+    {
+        var follow = ReferenceEquals(_ownReveal, local) && StillOnSend(TwitchIrcList, local);
+        var index = _ircRows.IndexOf(local);
+        if (index < 0)
+        {
+            _ircSeen.Remove(IrcSeenKey(local));
+            AppendIrcRow(real, scroll: false, countAway: false);
+            if (_ircRows.Contains(real))
+                MoveRowMarks(local, real);
+            else
+                DropEchoMarks(local);
+            FinishOwnReveal(follow, _ircRows.Contains(real) ? real : null);
+            return;
+        }
+
+        var key = IrcSeenKey(real);
+        var localKey = IrcSeenKey(local);
+        // The room copy is already on screen. Drop the optimistic row and leave that copy.
+        var already = _ircSeen.Contains(key) && !string.Equals(key, localKey, StringComparison.Ordinal);
+        _ircSeen.Remove(localKey);
+        if (already)
+        {
+            _ircRows.RemoveAt(index);
+            DropEchoMarks(local);
+            ChatMessage? kept = null;
+            for (var i = 0; i < _ircRows.Count; i++)
+            {
+                if (!string.Equals(IrcSeenKey(_ircRows[i]), key, StringComparison.Ordinal))
+                    continue;
+                kept = _ircRows[i];
+                break;
+            }
+            FinishOwnReveal(follow, kept);
+            return;
+        }
+
+        MoveRowMarks(local, real);
+        _ircRows.RemoveAt(index);
+        _ircSeen.Add(key);
+        _ircRows.Insert(IrcRowIndex(real), real);
+        FinishOwnReveal(follow, real);
+    }
+
+    // Build fills the line. Enter sends it. The row joins the scroll on that send,
+    // in clock order, without waiting for the room echo or the number pass.
+    private void ShowOwnSend(IrcChatLine line)
+    {
+        _ircWaiting = 0;
+        if (_picked != null || _held.Count > 0)
+            ReleasePick(scroll: false);
+        PresentIrcLive(line);
+        var row = FindOwnSend(line);
+        _ownReveal = row;
+        _ownRevealLive = row != null;
+        if (row != null && _ircNumberHold > 0)
+            RenumberIrcRows();
+        if (row != null)
+            RevealIrcSend(row);
+        _ircLiveFollow = IsNearBottom(TwitchIrcList);
+        ClearSendHold();
+        ScrollListToEnd(ChatList);
+    }
+
+    private void FinishOwnReveal(bool follow, ChatMessage? real)
+    {
+        if (!follow)
+            return;
+        _ownReveal = real != null && _ircRows.Contains(real) ? real : null;
+        if (_ircNumberHold > 0)
+            RenumberIrcRows();
+        if (_ownReveal != null)
+            RevealIrcSend(_ownReveal);
+        ClearSendHold();
+    }
+
+    private void ClearSendHold()
+    {
+        _ircWaiting = 0;
+        _duoWaiting = 0;
+        ShowIrcLatest();
+        DuoTwitchLatest.Content = "Latest";
+        DuoTwitchLatest.Visibility = Visibility.Collapsed;
+        if (_picked == null && _held.Count == 0)
+            LatestButton.Visibility = Visibility.Collapsed;
+    }
+
+    private ChatMessage? FindOwnSend(IrcChatLine line)
+    {
+        var text = ChatLineMatch.Fold(line.Text);
+        for (var i = _ircLocalEcho.Count - 1; i >= 0; i--)
+        {
+            var row = _ircLocalEcho[i];
+            if (row.IsAction != (line.Kind == IrcChatKind.Action))
+                continue;
+            if (string.Equals(ChatLineMatch.Fold(row.Text), text, StringComparison.Ordinal))
+                return row;
+        }
+
+        var stop = Math.Max(0, _ircRows.Count - 40);
+        for (var i = _ircRows.Count - 1; i >= stop; i--)
+        {
+            var row = _ircRows[i];
+            if (!row.IrcMine || row.IsAction != (line.Kind == IrcChatKind.Action))
+                continue;
+            if (string.Equals(ChatLineMatch.Fold(row.Text), text, StringComparison.Ordinal))
+                return row;
+        }
+
+        return null;
+    }
+
+    private void RevealIrcSend(ChatMessage msg)
+    {
+        RevealSendList(TwitchIrcList, msg);
+        if (ReferenceEquals(DuoTwitchList.ItemsSource, _ircRows))
+            RevealSendList(DuoTwitchList, msg);
+    }
+
+    private void RevealSendList(ItemsControl list, ChatMessage msg)
+    {
+        var index = list.Items.IndexOf(msg);
+        if (index < 0)
+            return;
+        var scroll = ListScroll(list);
+        var viewport = scroll?.ViewportHeight ?? 0;
+        if (viewport < 1 && FindMap(list) is ChatMapPanel map)
+            viewport = map.ViewportHeight;
+        var tail = Math.Max(1, viewport);
+        if (index >= list.Items.Count - tail)
+            ScrollListToEnd(list);
+        else
+            scroll?.ScrollToVerticalOffset(index);
+    }
+
+    private bool StillOnSend(ItemsControl list, ChatMessage msg)
+    {
+        if (FindMap(list) is ChatMapPanel map && map.AtEnd)
+            return true;
+        var scroll = ListScroll(list);
+        var index = list.Items.IndexOf(msg);
+        if (scroll == null || index < 0)
+            return false;
+        var top = scroll.VerticalOffset;
+        var view = Math.Max(1, scroll.ViewportHeight);
+        return index >= top - 1 && index < top + view + 1;
+    }
+
+    private void RetractOwnSend(IrcChatLine line)
+    {
+        var text = ChatLineMatch.Fold(line.Text);
+        ChatMessage? row = null;
+        for (var i = _ircLocalEcho.Count - 1; i >= 0; i--)
+        {
+            var candidate = _ircLocalEcho[i];
+            if (candidate.IsAction != (line.Kind == IrcChatKind.Action))
+                continue;
+            if (!string.Equals(ChatLineMatch.Fold(candidate.Text), text, StringComparison.Ordinal))
+                continue;
+            row = candidate;
+            _ircLocalEcho.RemoveAt(i);
+            break;
+        }
+
+        if (row == null)
+            return;
+        if (ReferenceEquals(_ownReveal, row))
+        {
+            _ownReveal = null;
+            _ownRevealLive = false;
+        }
+        var index = _ircRows.IndexOf(row);
+        if (index >= 0)
+        {
+            _ircSeen.Remove(IrcSeenKey(row));
+            _ircRows.RemoveAt(index);
+        }
+
+        DropEchoMarks(row);
+        ClearSendHold();
+    }
+
+    private void MoveRowMarks(ChatMessage local, ChatMessage real)
+    {
+        if (ReferenceEquals(_picked, local))
+        {
+            local.Picked = false;
+            _picked = real;
+            real.Picked = true;
+        }
+
+        if (ReferenceEquals(_jumped, local))
+        {
+            local.Jumped = false;
+            _jumped = real;
+            real.Jumped = true;
+        }
+    }
+
+    private void DropEchoMarks(ChatMessage local)
+    {
+        if (ReferenceEquals(_picked, local))
+        {
+            local.Picked = false;
+            _picked = null;
+        }
+
+        if (ReferenceEquals(_jumped, local))
+        {
+            local.Jumped = false;
+            _jumped = null;
+        }
+    }
+
+    private bool OwnSendAlreadyShown(ChatMessage local)
+    {
+        if (!LogStamp.TryRead(local.Time ?? "", out var atLocal))
+            atLocal = DateTime.Now;
+        for (var i = _ircRows.Count - 1; i >= 0; i--)
+        {
+            var row = _ircRows[i];
+            if (_ircLocalEcho.Contains(row))
+                continue;
+            if (LogStamp.TryRead(row.Time ?? "", out var at))
+            {
+                var gap = (at - atLocal).TotalSeconds;
+                if (gap < -120)
+                    break;
+                if (gap > 120)
+                    continue;
+            }
+
+            if (SameOwnSend(local, row))
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool TryTakeLocalEcho(ChatMessage real, out ChatMessage local)
+    {
+        local = null!;
+        PruneLocalEchoes();
+        var best = -1;
+        var bestGap = double.MaxValue;
+        var haveReal = LogStamp.TryRead(real.Time ?? "", out var atReal);
+        for (var i = 0; i < _ircLocalEcho.Count; i++)
+        {
+            var row = _ircLocalEcho[i];
+            if (!SameOwnSend(row, real))
+                continue;
+            var gap = 0.0;
+            if (haveReal && LogStamp.TryRead(row.Time ?? "", out var atLocal))
+                gap = Math.Abs((atLocal - atReal).TotalSeconds);
+            if (gap >= bestGap)
+                continue;
+            bestGap = gap;
+            best = i;
+        }
+
+        if (best < 0)
+            return false;
+        local = _ircLocalEcho[best];
+        _ircLocalEcho.RemoveAt(best);
+        return true;
+    }
+
+    // Only a row this client just showed for its own send. Other people's lines never match.
+    private static bool SameOwnSend(ChatMessage local, ChatMessage real)
+    {
+        if (local.IsAction != real.IsAction)
+            return false;
+        if (!string.Equals(ChatLineMatch.Fold(local.Text), ChatLineMatch.Fold(real.Text), StringComparison.Ordinal))
+            return false;
+        if (!SameIrcPerson(local, real))
+            return false;
+        if (!LogStamp.TryRead(local.Time ?? "", out var atLocal) || !LogStamp.TryRead(real.Time ?? "", out var atReal))
+            return true;
+        return Math.Abs((atLocal - atReal).TotalSeconds) <= 120;
+    }
+
+    private static bool SameIrcPerson(ChatMessage left, ChatMessage right)
+    {
+        var leftLogin = (left.Login ?? "").Trim();
+        var rightLogin = (right.Login ?? "").Trim();
+        if (leftLogin.Length > 0 && rightLogin.Length > 0)
+            return leftLogin.Equals(rightLogin, StringComparison.OrdinalIgnoreCase);
+        return NameHit(left.User, right.User)
+            || NameHit(leftLogin, right.User)
+            || NameHit(left.User, rightLogin);
+    }
+
+    private static bool NameHit(string? left, string? right)
+    {
+        var a = (left ?? "").Trim().TrimStart('@');
+        var b = (right ?? "").Trim().TrimStart('@');
+        return a.Length > 0 && a.Equals(b, StringComparison.OrdinalIgnoreCase);
     }
 
     private void LoadIrcChatHistory(string channel, bool reset)
@@ -163,6 +512,7 @@ public partial class MainWindow
             return;
         _ircRows.Clear();
         _ircSeen.Clear();
+        ClearIrcLocalEcho();
         _ircNumber = 0;
         if (reset)
         {
@@ -171,13 +521,27 @@ public partial class MainWindow
         }
 
         var history = IrcLog.ReadChatHistory(channel, DateTime.Now);
-        if (history.Count > IrcRowLimit)
-            history = history.GetRange(history.Count - IrcRowLimit, IrcRowLimit);
-        foreach (var line in history)
-            AddIrcChat(line, live: false);
-        MergeSplashHarvest();
-        FillIrcFromMessages(quiet: true);
-        RenumberIrcRows();
+        HoldIrcNumbers();
+        try
+        {
+            _speechHold++;
+            try
+            {
+                foreach (var line in history)
+                    AddIrcChat(line, live: false);
+            }
+            finally
+            {
+                _speechHold--;
+            }
+            MergeSplashHarvest();
+            SweepReplyStyles();
+            FillIrcFromMessages(quiet: true);
+        }
+        finally
+        {
+            ReleaseIrcNumbers();
+        }
         RestoreIrcTimerLines();
         ShowHeldTimerLines();
         _ircFreshPending = true;
@@ -244,26 +608,34 @@ public partial class MainWindow
 
     private int AddIrcTwins(IEnumerable<ChatMessage> source, DateTime floor, DateTime ceiling)
     {
-        var index = IrcTwinIndex();
-        var added = 0;
-        foreach (var msg in source.ToList())
+        HoldIrcNumbers();
+        try
         {
-            if (!msg.Platform.Equals("twitch", StringComparison.OrdinalIgnoreCase)
-                || msg.IsSystemNotice
-                || string.IsNullOrWhiteSpace(msg.User)
-                || !LogStamp.TryRead(msg.Time ?? "", out var at)
-                || at < floor
-                || at > ceiling
-                || HasIrcTwin(index, msg, at))
-                continue;
-            var row = IrcRowFromChat(msg);
-            AppendIrcRow(row, scroll: false);
-            foreach (var key in IrcTwinKeys(row))
-                AddTwinTime(index, key, at);
-            added++;
-        }
+            var index = IrcTwinIndex();
+            var added = 0;
+            foreach (var msg in source.ToList())
+            {
+                if (!msg.Platform.Equals("twitch", StringComparison.OrdinalIgnoreCase)
+                    || msg.IsSystemNotice
+                    || string.IsNullOrWhiteSpace(msg.User)
+                    || !LogStamp.TryRead(msg.Time ?? "", out var at)
+                    || at < floor
+                    || at > ceiling
+                    || HasIrcTwin(index, msg, at))
+                    continue;
+                var row = IrcRowFromChat(msg);
+                AppendIrcRow(row, scroll: false);
+                foreach (var key in IrcTwinKeys(row))
+                    AddTwinTime(index, key, at);
+                added++;
+            }
 
-        return added;
+            return added;
+        }
+        finally
+        {
+            ReleaseIrcNumbers();
+        }
     }
 
     private ChatMessage IrcRowFromChat(ChatMessage msg)
@@ -409,28 +781,18 @@ public partial class MainWindow
         });
     }
 
+    private static string IrcSeenKey(ChatMessage msg)
+    {
+        if (!string.IsNullOrEmpty(msg.IrcId))
+            return msg.IrcId;
+        return (msg.Login ?? msg.User) + "\u001f" + msg.Time + "\u001f" + msg.Text;
+    }
+
     private void AppendIrcRow(ChatMessage msg, bool scroll, bool countAway = false)
     {
-        var key = !string.IsNullOrEmpty(msg.IrcId)
-            ? msg.IrcId
-            : (msg.Login ?? msg.User) + "\u001f" + msg.Time + "\u001f" + msg.Text;
-        if (!_ircSeen.Add(key))
+        if (!_ircSeen.Add(IrcSeenKey(msg)))
             return;
-        if (msg.ChannelRole is not ("irc-join" or "irc-part") && InSetTime(msg))
-            msg.SetListNumber(++_ircNumber);
-        else
-            msg.SetListNumber(0);
         _ircRows.Insert(IrcRowIndex(msg), msg);
-        while (_ircRows.Count > IrcRowLimit)
-        {
-            var gone = _ircRows[0];
-            _ircRows.RemoveAt(0);
-            if (gone.TimerHome.Length > 0)
-            {
-                _timerLines.Remove(gone);
-                _timerPlaced.Remove(gone);
-            }
-        }
 
         if (scroll && IsNearBottom(TwitchIrcList))
         {
@@ -444,17 +806,44 @@ public partial class MainWindow
         FollowDuoTwitch(scroll);
     }
 
+    // Slot by server time. A row with no clock, or a later clock, must not pull the
+    // line to the end. In-flight own lines sit on their client clock until the echo
+    // replaces each one in its own slot.
     private int IrcRowIndex(ChatMessage msg)
     {
         if (!LogStamp.TryRead(msg.Time ?? "", out var at))
             return _ircRows.Count;
+        var sawTimed = false;
         for (var i = _ircRows.Count - 1; i >= 0; i--)
         {
-            if (!LogStamp.TryRead(_ircRows[i].Time ?? "", out var other) || other <= at)
+            if (!LogStamp.TryRead(_ircRows[i].Time ?? "", out var other))
+                continue;
+            sawTimed = true;
+            if (other <= at)
                 return i + 1;
         }
 
-        return 0;
+        return sawTimed ? 0 : _ircRows.Count;
+    }
+
+    private void WatchIrcRowOrder() =>
+        _ircRows.CollectionChanged += (_, _) => NoteIrcRowOrder();
+
+    private void NoteIrcRowOrder()
+    {
+        if (_ircNumberHold > 0)
+            return;
+        RenumberIrcRows();
+    }
+
+    private void HoldIrcNumbers() => _ircNumberHold++;
+
+    private void ReleaseIrcNumbers()
+    {
+        if (_ircNumberHold == 0)
+            return;
+        if (--_ircNumberHold == 0)
+            RenumberIrcRows();
     }
 
     private void PinList(ItemsControl list)

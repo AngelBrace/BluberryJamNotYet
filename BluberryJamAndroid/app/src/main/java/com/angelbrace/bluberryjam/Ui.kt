@@ -67,7 +67,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
@@ -185,7 +193,10 @@ private fun DuoScreens(store: DuoStore, twitch: WebView, youtube: WebView) {
         ) {
             Stage(store, twitch, youtube, colors)
         }
-        if (!fullPicture && (store.screen == "twitch-chat" || store.screen == "youtube-chat" || store.screen == "irc" || store.screen == "stream")) TypeBar(store, colors)
+        if (!fullPicture && (store.screen == "twitch-chat" || store.screen == "youtube-chat" || store.screen == "irc" || store.screen == "stream")) {
+            CapsWarning(store, colors)
+            TypeBar(store, colors)
+        }
         if (!fullPicture) Text(
             store.status,
             Modifier.fillMaxWidth().background(colors.bar).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -194,6 +205,7 @@ private fun DuoScreens(store: DuoStore, twitch: WebView, youtube: WebView) {
         )
     }
     store.menu?.let { request -> NameMenu(store, colors, request) }
+    if (store.noteNick.isNotEmpty()) NoteCard(store, colors)
 }
 
 @Composable
@@ -212,6 +224,7 @@ private fun screenTitle(id: String): String {
         "chat-bubbles" -> "Chat Bubbles"
         "words" -> "Word Bubbles"
         "highlights" -> "Highlights"
+        "stats" -> "Statistics"
         "copied" -> "Scratch pad"
         "error-log" -> "Error log"
         "log-viewer" -> "Log Viewer"
@@ -290,16 +303,44 @@ private fun TypeBar(store: DuoStore, colors: Palette) {
         Modifier.fillMaxWidth().background(colors.bar).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        OutlinedTextField(
-            value = store.draft,
-            onValueChange = { store.draft = it },
-            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            singleLine = true,
-            placeholder = { Text("Say something", color = colors.muted) },
-            textStyle = androidx.compose.ui.text.TextStyle(color = colors.text, fontSize = 18.sp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { store.sendChat() })
-        )
+        val matches = nickMatches(store)
+        Column(Modifier.weight(1f)) {
+            if (matches.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp)) {
+                    matches.take(8).forEach { name ->
+                        Text(
+                            "@$name",
+                            color = colors.text,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .background(colors.border, RoundedCornerShape(8.dp))
+                                .clickable { store.insertNick(name) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = TextFieldValue(store.draft, TextRange(store.draftCaret.coerceIn(0, store.draft.length))),
+                onValueChange = {
+                    store.draft = it.text
+                    store.draftCaret = it.selection.end
+                    store.noteDraftEdited(it.text)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Tab) {
+                        store.completeNick(event.isShiftPressed)
+                        true
+                    } else false
+                },
+                singleLine = true,
+                placeholder = { Text("Say something", color = colors.muted) },
+                textStyle = androidx.compose.ui.text.TextStyle(color = colors.text, fontSize = 18.sp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { store.sendChat() })
+            )
+        }
         Spacer(Modifier.width(8.dp))
         val irc = store.screen == "irc"
         Button(onClick = { store.sendChat() }, shape = RoundedCornerShape(if (irc) 10.dp else 18.dp), modifier = Modifier.heightIn(min = 48.dp)) {
@@ -517,6 +558,7 @@ private fun ScreenPage(store: DuoStore, id: String, colors: Palette) {
         "error-log" -> ErrorLogPage(store, colors)
         "chat-bubbles" -> ChatBubblesPage(store, colors)
         "highlights" -> HighlightsPage(store, colors)
+        "stats" -> StatsPage(store, colors)
         "words", "log-viewer" -> if (id == "log-viewer") LogViewerPage(store, colors) else WordsPage(store, colors)
         else -> if (id.startsWith("user:")) WordsPage(store, colors) else LogPage(store, id, colors)
     }
@@ -591,23 +633,69 @@ private fun StreamVideo(store: DuoStore, colors: Palette, host: String) {
     }
 }
 
+private val highlightFeeds = listOf(
+    "words" to "Highlights",
+    "system" to "System",
+    "redeems" to "Redeems",
+    "raids" to "Raids",
+    "bits" to "Bits",
+    "announcements" to "Announcements",
+    "moderation" to "Moderation",
+    "follows" to "Follows",
+    "polls" to "Polls",
+    "predictions" to "Predictions",
+    "hypetrain" to "Hype Train",
+    "timers" to "Timers"
+)
+
 @Composable
 private fun HighlightsPage(store: DuoStore, colors: Palette) {
     val rules = store.highlightRules()
-    val lines = store.messages.filter { messageHitsHighlight(it, rules) }
+    val lines = if (store.highlightFeed == "words") {
+        store.messages.filter { messageHitsHighlight(it, rules) }
+    } else {
+        store.messages.filter { it.feed == store.highlightFeed }
+    }
     Column(Modifier.fillMaxSize().background(colors.window)) {
         Column(Modifier.fillMaxWidth().background(colors.bar).padding(horizontal = 8.dp, vertical = 6.dp)) {
-            Text("Highlights", color = colors.text, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                highlightFeeds.forEach { (id, label) ->
+                    val count = if (id == "words") store.messages.count { messageHitsHighlight(it, rules) }
+                    else store.messages.count { it.feed == id }
+                    val on = store.highlightFeed == id
+                    val hot = count > 0
+                    Text(
+                        if (count > 1) "$label $count" else label,
+                        color = if (hot) androidx.compose.ui.graphics.Color.Black else if (on) androidx.compose.ui.graphics.Color.White else colors.text,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .background(
+                                when {
+                                    hot -> androidx.compose.ui.graphics.Color(0xFFFF9800)
+                                    on -> androidx.compose.ui.graphics.Color(0xFF3A3A3D)
+                                    else -> colors.bar
+                                },
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                            .clickable { store.highlightFeed = id }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
+            }
             Text(
-                if (lines.isEmpty()) "No highlight lines yet." else "${lines.size} highlight lines, oldest first.",
+                if (lines.isEmpty()) "No lines on this tab yet." else "${lines.size} lines, oldest first.",
                 color = colors.muted,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
         Box(Modifier.weight(1f)) {
             if (lines.isEmpty()) {
                 Text(
-                    "Lines that match a highlight word show up here, with the name and the time.",
+                    if (store.highlightFeed == "words") "Lines that match a highlight word show up here, with the name and the time."
+                    else "Nothing on this tab yet.",
                     Modifier.padding(16.dp),
                     color = colors.muted
                 )
@@ -897,7 +985,7 @@ private fun ChatRow(store: DuoStore, msg: ChatMessage, query: String, fromCopied
                 if (part.type == "emote" && part.src.isNotBlank()) {
                     EmoteImage(part.src, part.alt.ifBlank { part.content }, emote, textColor, timeSize)
                 } else if (part.content.isNotBlank()) {
-                    Text(mark(part.content, query, rules), color = textColor, fontSize = textSize.sp, modifier = Modifier.padding(end = 2.dp))
+                    MentionText(store, part.content, query, rules, textColor, textSize)
                 }
             }
         }
@@ -1820,6 +1908,13 @@ private fun SetupPage(store: DuoStore, colors: Palette) {
             keyboardActions = KeyboardActions(onDone = { store.addHighlight(highlightWord); highlightWord = "" })
         )
         Text("Default color notes", color = colors.text, modifier = Modifier.padding(top = 8.dp))
+        Text("Volume ${store.soundVolume}", color = colors.muted, fontSize = 12.sp)
+        Slider(
+            value = store.soundVolume.toFloat(),
+            onValueChange = { store.chooseSoundVolume(it.roundToInt()) },
+            valueRange = 0f..100f,
+            modifier = Modifier.fillMaxWidth()
+        )
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             highlightTones.forEach { tone ->
                 val note = noteForColor(tone.name)
@@ -1859,6 +1954,10 @@ private fun SetupPage(store: DuoStore, colors: Palette) {
             Checkbox(checked = store.highlightSounds, onCheckedChange = { store.chooseHighlightSounds(it) })
             Text("Highlight sounds", color = colors.text)
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = store.capsFilter, onCheckedChange = { store.chooseCapsFilter(it) })
+            Text("All-caps warning", color = colors.text)
+        }
         SectionTitle("Logs", colors)
         Text("These look back at lines that are already saved.", color = colors.muted, fontSize = 12.sp)
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1868,6 +1967,7 @@ private fun SetupPage(store: DuoStore, colors: Palette) {
             Button(onClick = { store.show("chat-bubbles") }, shape = RoundedCornerShape(8.dp)) { Text("Chat Bubbles") }
             Button(onClick = { store.show("words") }, shape = RoundedCornerShape(8.dp)) { Text("Word Bubbles") }
             Button(onClick = { store.show("highlights") }, shape = RoundedCornerShape(8.dp)) { Text("Highlights") }
+            Button(onClick = { store.show("stats") }, shape = RoundedCornerShape(8.dp)) { Text("Statistics") }
             Button(onClick = { store.show("copied") }, shape = RoundedCornerShape(8.dp)) { Text("Scratch pad") }
             store.wordUsers.forEach { name ->
                 Button(onClick = { store.show("user:$name") }, shape = RoundedCornerShape(8.dp)) { Text("$name Words") }
@@ -1982,6 +2082,7 @@ private fun NameMenu(store: DuoStore, colors: Palette, request: MenuRequest) {
             MenuItem("Chat", colors) { store.menu = null; store.openChat(request.message.user) }
             MenuItem("Shared/Paired", colors) { store.menu = null; store.openCommonalities(request.message) }
             MenuItem("Word Bubbles", colors) { store.openNicknameWords(request.message.user) }
+            MenuItem("Note", colors) { store.openNote(request.message) }
             MenuItem("Copy", colors) { store.menu = null; store.copyMessage(request.message) }
             if (request.fromCopied) {
                 MenuItem("Copy text", colors) { store.menu = null; store.copyLine(request.message) }
@@ -2003,4 +2104,197 @@ private fun MenuItem(label: String, colors: Palette, click: () -> Unit) {
             click()
         }.padding(horizontal = 8.dp, vertical = 10.dp)
     )
+}
+
+@Composable
+private fun CapsWarning(store: DuoStore, colors: Palette) {
+    val text = store.capsAsk ?: return
+    Column(Modifier.fillMaxWidth().background(colors.bar).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text("All Caps Warning", color = colors.text, fontWeight = FontWeight.SemiBold)
+        Text(text, color = colors.muted, fontSize = 13.sp, maxLines = 4, modifier = Modifier.padding(vertical = 4.dp))
+        Row {
+            Button(onClick = { store.capsSend() }, shape = RoundedCornerShape(8.dp)) { Text("Send") }
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = { store.capsLower() }, shape = RoundedCornerShape(8.dp)) { Text("Lowercase") }
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = { store.capsEdit() }, shape = RoundedCornerShape(8.dp)) { Text("Edit") }
+        }
+    }
+}
+
+private fun nickMatches(store: DuoStore): List<String> {
+    val text = store.draft
+    val caret = store.draftCaret.coerceIn(0, text.length)
+    if (caret == 0 || text.isEmpty()) return emptyList()
+    val at = text.lastIndexOf('@', caret - 1)
+    if (at < 0 || (at > 0 && !text[at - 1].isWhitespace())) return emptyList()
+    val partial = text.substring(at + 1, caret)
+    if (partial.any { it.isWhitespace() }) return emptyList()
+    return store.nickChoices().filter { partial.isEmpty() || it.startsWith(partial, true) }
+        .distinctBy { it.lowercase() }
+        .sortedWith(String.CASE_INSENSITIVE_ORDER)
+}
+
+private val atNick = Regex("@([A-Za-z0-9_]{2,25})")
+
+@Composable
+private fun MentionText(
+    store: DuoStore,
+    text: String,
+    query: String,
+    rules: List<Pair<String, String>>,
+    color: androidx.compose.ui.graphics.Color,
+    textSize: Int
+) {
+    val hits = atNick.findAll(text).toList()
+    if (hits.isEmpty()) {
+        Text(mark(text, query, rules), color = color, fontSize = textSize.sp, modifier = Modifier.padding(end = 2.dp))
+        return
+    }
+    var cursor = 0
+    hits.forEach { hit ->
+        if (hit.range.first > cursor) {
+            Text(mark(text.substring(cursor, hit.range.first), query, rules), color = color, fontSize = textSize.sp)
+        }
+        val nick = hit.groupValues[1]
+        Text(
+            hit.value,
+            color = androidx.compose.ui.graphics.Color(0xFF7EB6FF),
+            fontSize = textSize.sp,
+            modifier = Modifier.clickable { store.mentionNick(nick) }
+        )
+        cursor = hit.range.last + 1
+    }
+    if (cursor < text.length) {
+        Text(mark(text.substring(cursor), query, rules), color = color, fontSize = textSize.sp, modifier = Modifier.padding(end = 2.dp))
+    }
+}
+
+@Composable
+private fun NoteCard(store: DuoStore, colors: Palette) {
+    val record = store.noteRecord()
+    var text by remember(store.noteNick, store.notePlatform) { mutableStateOf(record.text) }
+    var friend by remember(store.noteNick, store.notePlatform) { mutableStateOf(record.friend) }
+    var nice by remember(store.noteNick, store.notePlatform) { mutableStateOf(record.nice) }
+    var naughty by remember(store.noteNick, store.notePlatform) { mutableStateOf(record.naughty) }
+    var also by remember(store.noteNick, store.notePlatform) {
+        mutableStateOf(record.alsoKnown.joinToString(" ") { "@$it" })
+    }
+    val summary = listOfNotNull(
+        record.subYears.ifBlank { null },
+        if (record.friend) "Friend" else null,
+        if (record.nice) "Nice" else null,
+        if (record.naughty) "Naughty" else null,
+        record.lastSeen.ifBlank { null }
+    ).joinToString(" · ")
+    Dialog(onDismissRequest = { store.closeNote() }) {
+        Column(Modifier.clip(RoundedCornerShape(12.dp)).background(colors.bar).padding(12.dp).fillMaxWidth()) {
+            Text(store.noteNick, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            if (summary.isNotEmpty()) Text(summary, color = colors.muted, fontSize = 12.sp)
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Note") },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = friend, onCheckedChange = { friend = it })
+                Text("Friend", color = colors.text)
+                Checkbox(checked = nice, onCheckedChange = { nice = it })
+                Text("Nice", color = colors.text)
+                Checkbox(checked = naughty, onCheckedChange = { naughty = it })
+                Text("Naughty", color = colors.text)
+            }
+            OutlinedTextField(
+                value = also,
+                onValueChange = { also = it },
+                label = { Text("Known as") },
+                placeholder = { Text("@nick @nick", color = colors.muted) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(Modifier.padding(top = 8.dp)) {
+                Button(onClick = { store.saveNote(text, friend, nice, naughty, also) }, shape = RoundedCornerShape(8.dp)) { Text("Save") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { store.closeNote() }, shape = RoundedCornerShape(8.dp)) { Text("Close") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsPage(store: DuoStore, colors: Palette) {
+    var source by remember { mutableStateOf("day") }
+    val open = store.savedDay.isNotEmpty()
+    val showing = if (source == "log" && open) "log" else "day"
+    val rows = if (showing == "log") store.savedLog.toList() else store.messages.toList()
+    val picture = buildStats(
+        rows,
+        store.ownStatNicks(),
+        store.statsSpoken,
+        if (showing == "log") "Nobody spoke in this log." else "Nobody has spoken today yet."
+    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(colors.window).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = { source = "day" },
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (showing == "day") androidx.compose.ui.graphics.Color(0xFF9146FF) else colors.bar,
+                    contentColor = if (showing == "day") androidx.compose.ui.graphics.Color.White else colors.text
+                )
+            ) { Text("This day") }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = { if (open) source = "log" },
+                enabled = open,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (showing == "log") androidx.compose.ui.graphics.Color(0xFF9146FF) else colors.bar,
+                    contentColor = if (showing == "log") androidx.compose.ui.graphics.Color.White else colors.text
+                )
+            ) { Text(if (open) "Open log ${store.savedDay}" else "Open log") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Checkbox(checked = store.statsSpoken, onCheckedChange = { store.chooseStatsSpoken(it) })
+            Text("Spoken words", color = colors.text)
+        }
+        Text("Spoken words leaves emotes out of the counts.", color = colors.muted, fontSize = 12.sp)
+        if (picture.empty.isNotEmpty()) {
+            Text(picture.empty, color = colors.muted, modifier = Modifier.padding(top = 12.dp))
+        } else {
+            Text(
+                if (picture.chatters == 1) "1 chatter spoke" else "${picture.chatters} chatters spoke",
+                color = colors.text,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Text("${picture.hellos} said hello", color = colors.text)
+            Text("${picture.goodbyes} said goodbye", color = colors.text)
+            if (picture.ownNick.isNotEmpty()) Text("You · ${picture.ownWords} words", color = colors.text)
+            if (picture.slices.isNotEmpty()) {
+                Canvas(Modifier.padding(top = 12.dp).size(220.dp).align(Alignment.CenterHorizontally)) {
+                    var angle = -90f
+                    val total = picture.slices.sumOf { it.words }.coerceAtLeast(1).toFloat()
+                    picture.slices.forEach { slice ->
+                        val sweep = 360f * slice.words / total
+                        drawArc(
+                            color = androidx.compose.ui.graphics.Color(slice.color),
+                            startAngle = angle,
+                            sweepAngle = sweep,
+                            useCenter = true,
+                            topLeft = Offset(size.width * 0.06f, size.height * 0.06f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.88f)
+                        )
+                        angle += sweep
+                    }
+                }
+                picture.slices.forEach { slice ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Box(Modifier.size(12.dp).background(androidx.compose.ui.graphics.Color(slice.color), RoundedCornerShape(2.dp)))
+                        Text("  ${slice.nick}  ${slice.words}", color = colors.text)
+                    }
+                }
+            }
+        }
+    }
 }

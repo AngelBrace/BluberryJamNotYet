@@ -71,6 +71,10 @@ public class FavoriteLists
     public bool HighlightChannel { get; set; } = true;
     public bool WordBubblesInside { get; set; }
     public bool HighlightSounds { get; set; } = true;
+    public int SoundVolume { get; set; } = 100;
+    public bool TimerSounds { get; set; } = true;
+    public bool IrcMentionSounds { get; set; } = true;
+    public bool StreamTitleSounds { get; set; } = true;
     public bool Clock12Hour { get; set; }
     public bool ForgetMeNot { get; set; }
     public bool ForgetArrivalBell { get; set; } = true;
@@ -90,6 +94,8 @@ public class FavoriteLists
     public string ForgetMeNotMe { get; set; } = "";
     public string AlsoKnownAs { get; set; } = "";
     public bool ShowWordCount { get; set; }
+    // Statistics word totals skip emote tokens. Off keeps today's counts, including emote names.
+    public bool StatsSpokenWords { get; set; }
     public string ForgetHelloWords { get; set; } = "";
     public string TwitchClientId { get; set; } = "";
     public string ForgetGoodbyeWords { get; set; } = "";
@@ -129,6 +135,9 @@ public class FavoriteLists
     public List<NoticeChoice>? Notices { get; set; }
     public List<BrowserBookmark>? Bookmarks { get; set; }
     public List<FloatSpot> Floats { get; set; } = new();
+    // Current Messages card. Zero keeps the built-in size.
+    public double CurrentMessagesWidth { get; set; }
+    public double CurrentMessagesHeight { get; set; }
 }
 
 public class FloatSpot

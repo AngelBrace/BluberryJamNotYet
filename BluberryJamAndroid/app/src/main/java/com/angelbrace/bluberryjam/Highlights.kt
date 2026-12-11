@@ -80,7 +80,11 @@ fun notesInText(text: String, rules: List<HighlightSound>): List<String> {
 
 private var bellTrack: AudioTrack? = null
 
+// 0–100, same meaning as the Windows sound volume. The note buttons and the timer chime use it.
+var highlightVolume: Int = 100
+
 fun playHighlightBells(notes: List<String>) {
+    if (highlightVolume <= 0) return
     val freqs = notes.map { highlightFrequency(it) }.filter { it > 0.0 }.distinct().sorted()
     if (freqs.isEmpty()) return
     try {
@@ -129,9 +133,72 @@ private fun buildBellPcm(freqs: List<Double>): ShortArray {
             val t = i / rate.toDouble()
             val env = if (t < 0.01) t / 0.01 else exp(-(t - 0.01) * 9.0)
             val wave = sin(2 * Math.PI * freq * t) + 0.28 * sin(2 * Math.PI * freq * 2.4 * t)
-            val mixed = samples[start + i] + (env * wave * 0.22 * 32767).toInt()
+            val gain = 0.22 * (highlightVolume.coerceIn(0, 100) / 100.0)
+            val mixed = samples[start + i] + (env * wave * gain * 32767).toInt()
             samples[start + i] = mixed.coerceIn(-32767, 32767).toShort()
         }
+    }
+    return samples
+}
+
+// Three short tones, then the same phrase twice more. Not a highlight note.
+fun playTimerChime() {
+    if (highlightVolume <= 0) return
+    try {
+        bellTrack?.let {
+            it.stop()
+            it.release()
+        }
+    } catch (_: Exception) {
+    }
+    bellTrack = null
+    try {
+        val pcm = buildTimerChime()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(44100)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(pcm.size * 2)
+            .build()
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        bellTrack = track
+    } catch (_: Exception) {
+    }
+}
+
+private fun buildTimerChime(): ShortArray {
+    val rate = 44100
+    val tones = doubleArrayOf(659.25, 783.99, 1046.50)
+    val tone = (rate * 0.13).toInt()
+    val gap = (rate * 0.045).toInt()
+    val pause = (rate * 0.20).toInt()
+    val phrase = tones.size * (tone + gap)
+    val samples = ShortArray(phrase * 3 + pause * 2)
+    var cursor = 0
+    val gain = 0.42 * (highlightVolume.coerceIn(0, 100) / 100.0)
+    for (rep in 0 until 3) {
+        for (freq in tones) {
+            for (i in 0 until tone) {
+                val t = i / rate.toDouble()
+                val env = if (t < 0.006) t / 0.006 else exp(-(t - 0.006) * 12.0)
+                val wave = sin(2 * Math.PI * freq * t) + 0.22 * sin(4 * Math.PI * freq * t)
+                samples[cursor + i] = (env * wave * gain * 32767).toInt().coerceIn(-32767, 32767).toShort()
+            }
+            cursor += tone + gap
+        }
+        if (rep < 2) cursor += pause
     }
     return samples
 }

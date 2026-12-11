@@ -307,3 +307,80 @@ private fun messageCandidates(
 private fun overlaps(point: Point, radius: Double, circles: List<Circle>): Boolean {
     return circles.any { hypot(point.x - it.x, point.y - it.y) + 1e-7 < it.r + radius }
 }
+
+data class StatSlice(val nick: String, val words: Int, val color: Long, val named: Boolean = true)
+
+data class StatPicture(
+    val chatters: Int,
+    val hellos: Int,
+    val goodbyes: Int,
+    val ownWords: Int,
+    val ownNick: String,
+    val slices: List<StatSlice>,
+    val empty: String
+)
+
+private val statColors = longArrayOf(
+    0xFF9146FF, 0xFF4C8DFF, 0xFFE26DB5, 0xFFF0A202, 0xFF3DDC97,
+    0xFFFF6B4A, 0xFF4DD0E1, 0xFFC4B5FD, 0xFFF472B6, 0xFF9A9AA8
+)
+
+private val helloTokens = wordSet(BluberryBoard.DEFAULT_HELLO)
+private val goodbyeTokens = wordSet(BluberryBoard.DEFAULT_GOODBYE)
+
+private fun wordSet(raw: String) = raw.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+
+fun buildStats(messages: List<ChatMessage>, own: Set<String>, spokenOnly: Boolean, empty: String): StatPicture {
+    data class Person(val nick: String, var words: Int = 0, var hello: Boolean = false, var goodbye: Boolean = false)
+    val people = linkedMapOf<String, Person>()
+    var ownWords = 0
+    val ownNick = own.firstOrNull().orEmpty()
+    for (msg in messages) {
+        if (!BluberryBoard.isChatter(msg.user) || msg.ephemeral) continue
+        val mine = own.any { it.equals(msg.user, true) }
+        val body = statBody(msg, spokenOnly)
+        val words = if (body.isEmpty()) 0 else body.split(' ').count { it.isNotEmpty() }
+        val greeted = statBody(msg, spokenOnly = false)
+        if (mine) {
+            ownWords += words
+            continue
+        }
+        val person = people.getOrPut(msg.user.lowercase()) { Person(msg.user) }
+        person.words += words
+        if (!person.hello && says(greeted, helloTokens)) person.hello = true
+        if (!person.goodbye && says(greeted, goodbyeTokens)) person.goodbye = true
+    }
+    val hellos = people.values.count { it.hello }
+    val goodbyes = people.values.count { it.goodbye }
+    val voiced = people.filter { it.value.words > 0 }
+        .map { it.value.nick to it.value.words }
+        .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.first })
+        .toMutableList()
+    if (ownWords > 0 && ownNick.isNotEmpty()) voiced.add(ownNick to ownWords)
+    voiced.sortWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.first })
+    val slices = ArrayList<StatSlice>()
+    if (voiced.isNotEmpty()) {
+        val top = voiced.take(8).toMutableList()
+        if (ownWords > 0 && ownNick.isNotEmpty() && top.none { it.first.equals(ownNick, true) }) {
+            top.add(ownNick to ownWords)
+        }
+        val named = top.map { it.first.lowercase() }.toSet()
+        top.forEachIndexed { index, (nick, count) ->
+            slices.add(StatSlice(nick, count, statColors[index % (statColors.size - 1)]))
+        }
+        val rest = voiced.filter { it.first.lowercase() !in named }.sumOf { it.second }
+        if (rest > 0) slices.add(StatSlice("Other", rest, statColors.last(), named = false))
+    }
+    return StatPicture(people.size, hellos, goodbyes, ownWords, ownNick, slices, if (people.isEmpty() && ownWords == 0) empty else "")
+}
+
+private fun statBody(msg: ChatMessage, spokenOnly: Boolean): String {
+    if (!spokenOnly || msg.parts.isEmpty()) return plainBody(msg)
+    return msg.parts.filter { !it.type.equals("emote", true) }.joinToString(" ") { it.content }
+        .replace(Regex("\\s+"), " ").trim()
+}
+
+private fun says(text: String, words: Set<String>): Boolean {
+    if (text.isEmpty()) return false
+    return text.split(Regex("[^A-Za-z0-9_]+")).any { it.isNotEmpty() && it.lowercase() in words }
+}

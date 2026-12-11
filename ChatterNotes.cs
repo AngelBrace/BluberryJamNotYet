@@ -29,6 +29,7 @@ public sealed class ChatterNote : INotifyPropertyChanged
     public string Roles { get; set; } = "";
     public List<string> AlsoKnown { get; set; } = new();
     public string Text { get; set; } = "";
+    public string TimeZoneId { get; set; } = "";
     public bool Friend { get; set; }
     public bool Nice { get; set; }
     public bool Naughty { get; set; }
@@ -55,6 +56,11 @@ public sealed class ChatterNote : INotifyPropertyChanged
 
     [JsonIgnore]
     public string BerryLabel { get; private set; } = "Grey - not tracked";
+
+    private string _localClock = "";
+
+    [JsonIgnore]
+    public string LocalClock => _localClock;
 
     [JsonIgnore]
     public string Detail
@@ -126,9 +132,47 @@ public sealed class ChatterNote : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BerryLabel)));
     }
 
+    public void RefreshClock()
+    {
+        var next = ClockText(TimeZoneId);
+        if (next == _localClock)
+            return;
+        _localClock = next;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LocalClock)));
+    }
+
+    public static string ClockText(string? timeZoneId)
+    {
+        var id = (timeZoneId ?? "").Trim();
+        if (id.Length == 0)
+            return "";
+        try
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(id);
+            var local = TimeZoneInfo.ConvertTime(DateTime.Now, zone);
+            var clock = local.ToString(LogStamp.TwelveHour ? "h:mm tt" : "HH:mm", CultureInfo.InvariantCulture);
+            var name = zone.DisplayName ?? "";
+            var end = name.IndexOf(')');
+            if (end >= 0 && end + 1 < name.Length)
+                name = name[(end + 1)..].Trim();
+            if (name.Length == 0)
+                name = zone.Id;
+            return clock + "  ·  " + name;
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return "";
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return "";
+        }
+    }
+
     public void Publish()
     {
         NameBrush = BrushFor(NameColor);
+        RefreshClock();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Nick)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Badges)));
@@ -214,6 +258,7 @@ public static class ChatterNotes
                 note.SubYears = note.SubYears ?? "";
                 note.Roles = note.Roles ?? "";
                 note.Text = note.Text ?? "";
+                note.TimeZoneId = note.TimeZoneId ?? "";
                 note.FormerNicks ??= new List<string>();
                 note.AlsoKnown = CleanNames(note.AlsoKnown, note.Nick);
                 note.Badges ??= new List<ChatterBadge>();
@@ -445,10 +490,10 @@ public static class ChatterNotes
     public static ChatterNote? Write(string nick, string text, bool friend, bool nice, bool naughty)
     {
         nick = Clean(nick);
-        return Apply(FindNick(nick, ""), nick, text, friend, nice, naughty, null);
+        return Apply(FindNick(nick, ""), nick, text, friend, nice, naughty, null, null);
     }
 
-    public static ChatterNote? Write(ChatterNote? person, string nick, string text, bool friend, bool nice, bool naughty, string? alsoText = null)
+    public static ChatterNote? Write(ChatterNote? person, string nick, string text, bool friend, bool nice, bool naughty, string? alsoText = null, string? timeZoneId = null)
     {
         nick = Clean(nick);
         ChatterNote? note = null;
@@ -457,16 +502,17 @@ public static class ChatterNotes
             && ReferenceEquals(stored, person))
             note = person;
         note ??= FindNick(nick, "");
-        return Apply(note, nick, text, friend, nice, naughty, alsoText);
+        return Apply(note, nick, text, friend, nice, naughty, alsoText, timeZoneId);
     }
 
-    private static ChatterNote? Apply(ChatterNote? note, string nick, string text, bool friend, bool nice, bool naughty, string? alsoText)
+    private static ChatterNote? Apply(ChatterNote? note, string nick, string text, bool friend, bool nice, bool naughty, string? alsoText, string? timeZoneId)
     {
         if (nick.Length == 0)
             return null;
         text = (text ?? "").Trim();
         var names = alsoText != null ? NamesFor(note, nick, alsoText) : note?.AlsoKnown ?? new List<string>();
-        var blank = text.Length == 0 && !friend && !nice && !naughty && names.Count == 0;
+        var zone = timeZoneId == null ? (note?.TimeZoneId ?? "") : timeZoneId.Trim();
+        var blank = text.Length == 0 && !friend && !nice && !naughty && names.Count == 0 && zone.Length == 0;
         if (note == null || note.Nick.Length == 0)
         {
             if (blank)
@@ -476,6 +522,7 @@ public static class ChatterNotes
                 Key = nick,
                 Nick = nick,
                 Text = text,
+                TimeZoneId = zone,
                 Friend = friend,
                 Nice = nice,
                 Naughty = naughty,
@@ -494,6 +541,7 @@ public static class ChatterNotes
         }
 
         note.Text = text;
+        note.TimeZoneId = zone;
         note.Friend = friend;
         note.Nice = nice;
         note.Naughty = naughty;
@@ -542,6 +590,8 @@ public static class ChatterNotes
     {
         if (into.Text.Length == 0)
             into.Text = from.Text ?? "";
+        if (into.TimeZoneId.Length == 0)
+            into.TimeZoneId = from.TimeZoneId ?? "";
         into.Friend |= from.Friend;
         into.Nice |= from.Nice;
         into.Naughty |= from.Naughty;
@@ -600,7 +650,8 @@ public static class ChatterNotes
             || note.Login.Length > 0
             || note.FormerNicks.Count > 0
             || note.AlsoKnown.Count > 0
-            || note.WordCount > 0)
+            || note.WordCount > 0
+            || (note.TimeZoneId ?? "").Length > 0)
             return true;
         return (note.CountedAt ?? "").Length > 0;
     }

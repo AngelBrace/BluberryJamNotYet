@@ -13,6 +13,7 @@ data class ChatMessage(
     val id: Long,
     val platform: String,
     val user: String,
+    val login: String = "",
     val text: String,
     val time: String,
     val replyUser: String = "",
@@ -20,7 +21,11 @@ data class ChatMessage(
     val subYears: String = "",
     val nameColor: String = "",
     val badges: List<ChatBadge> = emptyList(),
-    val parts: List<ChatPart> = emptyList()
+    val parts: List<ChatPart> = emptyList(),
+    val feed: String = "",
+    val source: String = "",
+    val bits: Int = 0,
+    val ephemeral: Boolean = false
 ) {
     // Lines carry "yyyy-MM-dd HH:mm:ss"; older logs carry a short clock time already.
     val shownTime: String

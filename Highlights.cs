@@ -104,6 +104,9 @@ public static class Highlights
         _ => 0
     };
 
+    // 0 is silent. 100 keeps the original loudness. Every chime reads this in PlayWav.
+    public static int Volume { get; set; } = 100;
+
     public static void PlayNotes(IEnumerable<string> notes)
     {
         var freqs = notes.Select(Frequency).Where(freq => freq > 0).Distinct().OrderBy(freq => freq).ToArray();
@@ -146,6 +149,11 @@ public static class Highlights
 
     private static void PlayWav(byte[] wav)
     {
+        var volume = Math.Clamp(Volume, 0, 100);
+        if (volume <= 0)
+            return;
+        if (volume < 100)
+            wav = ScaleWav(wav, volume / 100.0);
         PlaySound(IntPtr.Zero, IntPtr.Zero, 0);
         if (_bellMemory != IntPtr.Zero)
         {
@@ -311,6 +319,24 @@ public static class Highlights
         }
 
         return WrapWav(pcm);
+    }
+
+    private static byte[] ScaleWav(byte[] wav, double gain)
+    {
+        if (wav.Length <= 44)
+            return wav;
+        var scaled = new byte[wav.Length];
+        Buffer.BlockCopy(wav, 0, scaled, 0, wav.Length);
+        for (var i = 44; i + 1 < scaled.Length; i += 2)
+        {
+            var sample = (short)(scaled[i] | (scaled[i + 1] << 8));
+            var mixed = (int)Math.Round(sample * gain);
+            mixed = Math.Clamp(mixed, -32767, 32767);
+            scaled[i] = (byte)(mixed & 0xFF);
+            scaled[i + 1] = (byte)((mixed >> 8) & 0xFF);
+        }
+
+        return scaled;
     }
 
     private static byte[] WrapWav(short[] pcm)

@@ -42,6 +42,7 @@ public sealed class IrcMonitor
     private long _sessionTicks;
 
     public event Action<IrcChatLine>? Chat;
+    public event Action<IrcChatLine>? ChatRetract;
     public event Action<string>? Line;
     public event Action? Nicks;
     public event Action? NamesList;
@@ -498,6 +499,30 @@ public sealed class IrcMonitor
             _sent.Enqueue(now);
         }
 
+        var action = text.StartsWith("/me ", StringComparison.OrdinalIgnoreCase);
+        var spoken = !text.StartsWith('/') || action;
+        IrcChatLine? local = null;
+        if (spoken)
+        {
+            var name = _myShown.Length > 0 ? _myShown : _login;
+            // The room echoes this PRIVMSG. That copy is the one that is logged.
+            // This line is on screen for the scroll before the write returns.
+            local = new IrcChatLine
+            {
+                Kind = action ? IrcChatKind.Action : IrcChatKind.Message,
+                Login = _login,
+                Display = name,
+                Text = action ? text[4..].Trim() : text,
+                Color = _myColor,
+                Badges = _myBadgeTag,
+                ReplyUser = replyName ?? "",
+                RoomId = _roomId,
+                At = DateTimeOffset.Now,
+                Self = true
+            };
+            Chat?.Invoke(local);
+        }
+
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -510,34 +535,17 @@ public sealed class IrcMonitor
         catch (Exception ex)
         {
             Logger.Log("IRC send " + ex.Message);
+            if (local != null)
+                ChatRetract?.Invoke(local);
             return "The message did not go out. IRC is reconnecting.";
         }
 
-        if (text.StartsWith('/') && !text.StartsWith("/me ", StringComparison.OrdinalIgnoreCase))
+        if (!spoken)
             return null;
 
         var shown = _myShown.Length > 0 ? _myShown : _login;
         _room.Arrive(_login, shown, badges, late: false);
         _room.Spoke(_login, shown, badges);
-        var who = _room.Decorated(_login);
-        var action = text.StartsWith("/me ", StringComparison.OrdinalIgnoreCase);
-        if (action)
-            _log.Message("* <" + who + "> " + text[4..].Trim());
-        else
-            _log.Message("<" + who + "> " + text);
-        Chat?.Invoke(new IrcChatLine
-        {
-            Kind = action ? IrcChatKind.Action : IrcChatKind.Message,
-            Login = _login,
-            Display = shown,
-            Text = action ? text[4..].Trim() : text,
-            Color = _myColor,
-            Badges = _myBadgeTag,
-            ReplyUser = replyName ?? "",
-            RoomId = _roomId,
-            At = DateTimeOffset.Now,
-            Self = true
-        });
         NoteRoster();
         return null;
     }

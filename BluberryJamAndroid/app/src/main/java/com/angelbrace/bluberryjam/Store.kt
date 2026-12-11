@@ -36,6 +36,15 @@ data class MenuRequest(val message: ChatMessage, val fromCopied: Boolean)
 
 data class UserPanel(val title: String, val lines: List<ChatMessage>, val sourceId: Long? = null)
 
+private class RunningTimer(
+    val name: String,
+    val durationMs: Long,
+    val start: Long,
+    val home: String,
+    var fired: Boolean = false,
+    var placed: Boolean = false
+)
+
 data class WordNote(
     val id: Int,
     val message: ChatMessage,
@@ -61,6 +70,7 @@ class DuoStore(private val context: Context) {
     var duoWebChat by mutableStateOf(true)
     var fullStream by mutableStateOf(false)
     var draft by mutableStateOf("")
+    var draftCaret by mutableStateOf(0)
     var ircLogin by mutableStateOf("")
     var showNickList by mutableStateOf(true)
     var nickLines by mutableStateOf<List<NickLine>>(emptyList())
@@ -166,9 +176,25 @@ class DuoStore(private val context: Context) {
     private var signInTicket = 0
     private var eventSubUri = ""
     private var eventSubChannel = ""
+    private val chatterNotes = ChatterNotes(File(root(), "notes.json"))
+    private val heldIgnored = mutableListOf<ChatMessage>()
+    private var capsPass = ""
+    private var nickCycle = -1
+    private var nickStem = ""
+    private var nickAt = -1
+    private val timers = mutableListOf<RunningTimer>()
+    private val timerDue = mutableListOf<RunningTimer>()
     var eventSubLogin by mutableStateOf("")
     var twitchClientId by mutableStateOf("")
     var eventSubCode by mutableStateOf("")
+    var soundVolume by mutableStateOf(100)
+    var capsFilter by mutableStateOf(false)
+    var statsSpoken by mutableStateOf(false)
+    var highlightFeed by mutableStateOf("words")
+    var capsAsk by mutableStateOf<String?>(null)
+    var noteNick by mutableStateOf("")
+    var notePlatform by mutableStateOf("")
+    val ircIgnored = mutableStateListOf<String>()
 
     init {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -220,10 +246,14 @@ class DuoStore(private val context: Context) {
 
     fun load() {
         loadFavorites()
+        chatterNotes.load()
         messages.clear()
         loggedKeys.clear()
-        messages.addAll(readLog(today()))
-        messages.forEach { loggedKeys.add(messageKey(it)) }
+        heldIgnored.clear()
+        readLog(today()).forEach { msg ->
+            loggedKeys.add(messageKey(msg))
+            if (hideIgnoredIrc(msg)) heldIgnored.add(msg) else messages.add(msg)
+        }
         copied.clear()
         copied.addAll(readCopied())
         if (days().isNotEmpty()) setupDay = days().first()
@@ -427,6 +457,44 @@ class DuoStore(private val context: Context) {
     fun sendChat() {
         val text = draft.trim()
         if (text.isEmpty()) return
+        if (tryLocalCommand(text)) return
+        if (capsFilter && text != capsPass && allCapsLine(text)) {
+            capsAsk = text
+            return
+        }
+        capsPass = ""
+        capsAsk = null
+        dispatchChat(text)
+    }
+
+    fun capsSend() {
+        val text = capsAsk ?: return
+        capsPass = text
+        capsAsk = null
+        dispatchChat(text)
+    }
+
+    fun capsLower() {
+        val text = capsAsk ?: return
+        capsAsk = null
+        capsPass = ""
+        draft = text.lowercase()
+        dispatchChat(draft.trim())
+    }
+
+    fun capsEdit() {
+        capsPass = draft
+        capsAsk = null
+    }
+
+    fun noteDraftEdited(text: String) {
+        if (capsPass.isNotEmpty() && capsPass != text) capsPass = ""
+        if (capsAsk != null && capsAsk != text.trim()) capsAsk = null
+        nickCycle = -1
+        nickStem = ""
+    }
+
+    private fun dispatchChat(text: String) {
         if (screen == "irc") {
             if (!IrcHub.ready) {
                 status = if (ircLogin.isBlank()) "Sign in to IRC in Setup." else "IRC is still connecting."
@@ -442,12 +510,352 @@ class DuoStore(private val context: Context) {
         sendThroughPage(if (youtube) youtubeView else twitchView, text, youtube)
     }
 
+    private fun tryLocalCommand(text: String): Boolean {
+        if (tryTimer(text)) return true
+        if (tryIgnore(text)) return true
+        return false
+    }
+
+    private fun tryIgnore(text: String): Boolean {
+        val trimmed = text.trim()
+        if (!trimmed.startsWith("/")) return false
+        val cut = trimmed.indexOfFirst { it.isWhitespace() }.let { if (it < 0) trimmed.length else it }
+        val cmd = trimmed.substring(0, cut)
+        val unignore = cmd.equals("/unignore", true)
+        if (!unignore && !cmd.equals("/ignore", true)) return false
+        val nick = trimmed.substring(cut).trim().substringBefore(' ').trim().trimStart('@')
+        if (nick.isEmpty()) {
+            status = (if (unignore) "/unignore" else "/ignore") + " needs a nickname."
+            return true
+        }
+        draft = ""
+        if (unignore) unignoreIrc(nick) else ignoreIrc(nick)
+        return true
+    }
+
+    private fun ignoreIrc(name: String) {
+        if (ircIgnored.any { it.equals(name, true) }) {
+            status = "$name: IRC lines are hidden."
+            return
+        }
+        ircIgnored.add(name)
+        val hidden = messages.filter { hideIgnoredIrc(it) }
+        if (hidden.isNotEmpty()) {
+            messages.removeAll(hidden)
+            heldIgnored.addAll(hidden)
+        }
+        saveFavorites()
+        status = "$name: IRC lines are hidden."
+    }
+
+    private fun unignoreIrc(name: String) {
+        val removed = ircIgnored.removeAll { it.equals(name, true) }
+        val back = heldIgnored.filter { it.user.equals(name, true) || it.user.equals(name.trimStart('@'), true) }
+        heldIgnored.removeAll(back)
+        if (back.isNotEmpty()) messages.addAll(back)
+        saveFavorites()
+        status = if (removed) "$name: IRC lines are shown." else "$name was not ignored."
+    }
+
+    private fun hideIgnoredIrc(msg: ChatMessage): Boolean {
+        if (msg.source != "irc") return false
+        return ircIgnored.any { it.equals(msg.user, true) }
+    }
+
+    private fun tryTimer(text: String): Boolean {
+        val trimmed = text.trim()
+        val slash = trimmed.startsWith("/")
+        if (slash && !trimmed.substringBefore(' ').equals("/timer", true)) return false
+        if (!slash) return false
+        val (name, duration, problem) = readTimer(trimmed)
+        if (problem != null) {
+            status = problem
+            return true
+        }
+        draft = ""
+        beginTimer(name, duration ?: return true)
+        return true
+    }
+
+    private fun readTimer(text: String): Triple<String?, Long?, String?> {
+        val parts = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (parts.isEmpty() || !parts[0].equals("/timer", true)) return Triple(null, null, "/timer needs a time, like 30 or 3:00.")
+        val rest = parts.drop(1)
+        if (rest.isEmpty()) return Triple(null, null, "/timer needs a time, like 30 or 3:00.")
+        if (rest.size > 2) return Triple(null, null, "Use one name and a time, like /timer popcorn 30.")
+        var durationToken: String? = null
+        var nameToken: String? = null
+        for (token in rest) {
+            if (looksLikeDuration(token)) {
+                if (durationToken != null) return Triple(null, null, "/timer needs one time, like 30 or 3:00.")
+                durationToken = token
+            } else if (nameToken != null) {
+                return Triple(null, null, "Use one name and a time, like /timer popcorn 30.")
+            } else nameToken = token
+        }
+        if (durationToken == null) return Triple(null, null, "/timer needs a time, like 30 or 3:00.")
+        val seconds = parseDuration(durationToken) ?: return Triple(null, null, "/timer needs a time, like 30 or 3:00.")
+        if (seconds <= 0) return Triple(null, null, "/timer needs a time, like 30 or 3:00.")
+        if (seconds > 7L * 24 * 60 * 60) return Triple(null, null, "That time is too long.")
+        return Triple(nameToken, seconds * 1000, null)
+    }
+
+    private fun looksLikeDuration(token: String): Boolean {
+        if (token.isEmpty()) return false
+        var colons = 0
+        for (ch in token) {
+            if (ch == ':') {
+                colons++
+                if (colons > 2) return false
+            } else if (!ch.isDigit()) return false
+        }
+        return true
+    }
+
+    private fun parseDuration(token: String): Long? {
+        val pieces = token.split(':')
+        if (pieces.size !in 1..3 || pieces.any { it.isEmpty() }) return null
+        val numbers = pieces.map { it.toIntOrNull() ?: return null }
+        if (numbers.any { it < 0 }) return null
+        return when (pieces.size) {
+            1 -> numbers[0] * 60L
+            2 -> if (numbers[1] > 59) null else numbers[0] * 60L + numbers[1]
+            else -> if (numbers[1] > 59 || numbers[2] > 59) null else numbers[0] * 3600L + numbers[1] * 60L + numbers[2]
+        }
+    }
+
+    private fun beginTimer(name: String?, durationMs: Long) {
+        val label = name ?: nextTimerName()
+        val home = when (screen) {
+            "youtube-chat" -> "youtube-chat"
+            "irc" -> "irc"
+            else -> "twitch-chat"
+        }
+        val existing = timers.firstOrNull { it.name.equals(label, true) && !it.fired }
+        val timer = if (existing != null) {
+            timers.remove(existing)
+            RunningTimer(existing.name, durationMs, System.currentTimeMillis(), home)
+        } else {
+            RunningTimer(label, durationMs, System.currentTimeMillis(), home)
+        }
+        timers.add(timer)
+        highlightFeed = "timers"
+        ensureTimerTick()
+        val length = timerLength(durationMs)
+        status = if (existing != null) "${timer.name} restarted. $length on Highlights." else "${timer.name} started. $length on Highlights."
+    }
+
+    private fun nextTimerName(): String {
+        if (timers.none { it.name.equals("Timer", true) }) return "Timer"
+        var n = 2
+        while (timers.any { it.name.equals("Timer$n", true) }) n++
+        return "Timer$n"
+    }
+
+    private fun timerLength(ms: Long): String {
+        val total = ms / 1000
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    private fun ensureTimerTick() {
+        main.removeCallbacks(timerRunnable)
+        main.postDelayed(timerRunnable, 1000)
+    }
+
+    private val timerRunnable = Runnable { tickTimers() }
+
+    private fun tickTimers() {
+        if (timers.isEmpty()) return
+        val now = System.currentTimeMillis()
+        var chime = false
+        for (timer in timers) {
+            if (!timer.fired && now - timer.start >= timer.durationMs) {
+                timer.fired = true
+                chime = true
+                if (screen == timer.home) placeTimerLine(timer) else timerDue.add(timer)
+            }
+        }
+        if (chime && highlightSounds) playTimerChime()
+        timers.removeAll { it.fired && it.placed }
+        if (timers.any { !it.fired }) main.postDelayed(timerRunnable, 1000)
+    }
+
+    private fun placeTimerLine(timer: RunningTimer) {
+        if (timer.placed) return
+        timer.placed = true
+        val text = "⏰ ${timer.name} went off"
+        val platform = if (timer.home == "youtube-chat") "youtube" else "twitch"
+        messages.add(ChatMessage(
+            id = ids.getAndIncrement(),
+            platform = platform,
+            user = "System",
+            text = text,
+            time = YouTubeLive.stamp(java.util.Date()),
+            feed = "timers",
+            source = if (timer.home == "irc") "irc" else "",
+            ephemeral = true,
+            parts = listOf(ChatPart(content = text))
+        ))
+    }
+
+    fun releaseTimers() {
+        val due = timerDue.filter { it.home == screen }
+        due.forEach { placeTimerLine(it) }
+        timerDue.removeAll(due)
+    }
+
+    fun completeNick(reverse: Boolean): Boolean {
+        val text = draft
+        val caret = draftCaret.coerceIn(0, text.length)
+        val before = text.substring(0, caret)
+        val at = before.lastIndexOf('@')
+        val bare = screen == "irc" && (at < 0 || before.lastIndexOf(' ') > at)
+        val start: Int
+        val partial: String
+        if (!bare && at >= 0 && (at == 0 || before[at - 1].isWhitespace()) && before.substring(at + 1).none { it.isWhitespace() }) {
+            start = at
+            partial = before.substring(at + 1)
+        } else if (bare) {
+            start = before.lastIndexOf(' ').let { if (it < 0) 0 else it + 1 }
+            partial = before.substring(start)
+            if (partial.startsWith("/")) return false
+        } else return false
+        val stem = if (nickCycle >= 0 && nickAt == start && nickStem.isNotEmpty() && partial.startsWith(nickStem, true)) nickStem else partial
+        val matches = nickChoices().filter { stem.isEmpty() || it.startsWith(stem, true) }
+            .distinctBy { it.lowercase() }
+            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+        if (matches.isEmpty()) return false
+        val same = nickCycle >= 0 && nickAt == start && nickStem.equals(stem, true)
+        nickCycle = if (!same) 0 else if (reverse) (nickCycle - 1 + matches.size) % matches.size else (nickCycle + 1) % matches.size
+        nickStem = stem
+        nickAt = start
+        val atSign = !bare || (start < text.length && text[start] == '@')
+        val pick = (if (atSign) "@" else "") + matches[nickCycle]
+        draft = text.substring(0, start) + pick + text.substring(caret)
+        draftCaret = start + pick.length
+        return true
+    }
+
+    fun nickChoices(): List<String> {
+        val names = linkedSetOf<String>()
+        nickLines.forEach { line ->
+            if (!line.header && line.text.isNotBlank()) names.add(line.text.trim())
+        }
+        messages.forEach { msg ->
+            if (BluberryBoard.isChatter(msg.user)) names.add(msg.user)
+        }
+        return names.toList()
+    }
+
+    fun chooseSoundVolume(value: Int) {
+        val next = value.coerceIn(0, 100)
+        if (next == soundVolume) return
+        soundVolume = next
+        highlightVolume = next
+        saveFavorites()
+    }
+
+    fun chooseCapsFilter(on: Boolean) {
+        if (on == capsFilter) return
+        capsFilter = on
+        saveFavorites()
+        status = if (on) "All-caps warning is on." else "All-caps warning is off."
+    }
+
+    fun chooseStatsSpoken(on: Boolean) {
+        if (on == statsSpoken) return
+        statsSpoken = on
+        saveFavorites()
+    }
+
+    fun openNote(msg: ChatMessage) {
+        noteNick = ChatterNotes.clean(msg.user)
+        notePlatform = msg.platform.ifBlank { "twitch" }
+        menu = null
+    }
+
+    fun closeNote() {
+        noteNick = ""
+    }
+
+    fun noteRecord(): ChatterNoteRecord = chatterNotes.forNick(noteNick, notePlatform)
+
+    fun saveNote(text: String, friend: Boolean, nice: Boolean, naughty: Boolean, alsoRaw: String) {
+        chatterNotes.write(noteNick, notePlatform, text, friend, nice, naughty, alsoRaw)
+        status = "Saved a note for $noteNick."
+        closeNote()
+    }
+
+    fun ownStatNicks(): Set<String> {
+        val names = linkedSetOf<String>()
+        fun add(raw: String) {
+            val name = ChatterNotes.clean(raw)
+            if (name.isNotEmpty()) names.add(name)
+        }
+        add(eventSubLogin)
+        add(ircLogin)
+        names.toList().forEach { who ->
+            chatterNotes.listedAlso(who).forEach { add(it) }
+            chatterNotes.others(who).forEach { add(it) }
+        }
+        return names
+    }
+
+    private fun allCapsLine(text: String): Boolean {
+        var shouts = 0
+        var letters = 0
+        var upper = 0
+        fun closeWord() {
+            if (letters >= 2 && upper == letters) shouts++
+            letters = 0
+            upper = 0
+        }
+        for (c in text) {
+            if (c == '.' || c == '!' || c == '?' || c == '\n' || c == '\r') {
+                closeWord()
+                if (shouts > 1) return true
+                shouts = 0
+                continue
+            }
+            if (!c.isLetter()) {
+                closeWord()
+                continue
+            }
+            letters++
+            if (c.isUpperCase()) upper++
+        }
+        closeWord()
+        return shouts > 1
+    }
+
     fun mentionNick(name: String) {
         val nick = name.trim().trimStart('@')
         if (nick.isEmpty()) return
         val text = draft
         val gap = if (text.isNotEmpty() && !text.endsWith(' ')) " " else ""
         draft = text + gap + "@" + nick + " "
+        draftCaret = draft.length
+        nickCycle = -1
+        nickStem = ""
+    }
+
+    fun insertNick(name: String) {
+        val nick = name.trim().trimStart('@')
+        if (nick.isEmpty()) return
+        val text = draft
+        val caret = draftCaret.coerceIn(0, text.length)
+        val at = if (caret == 0) -1 else text.lastIndexOf('@', caret - 1)
+        if (at >= 0 && (at == 0 || text[at - 1].isWhitespace()) && text.substring(at + 1, caret).none { it.isWhitespace() }) {
+            draft = text.substring(0, at) + "@$nick " + text.substring(caret)
+            draftCaret = at + nick.length + 2
+            nickCycle = -1
+            nickStem = ""
+        } else {
+            mentionNick(nick)
+        }
     }
 
     fun chooseShowNickList(on: Boolean) {
@@ -483,6 +891,7 @@ class DuoStore(private val context: Context) {
                 .put("User", user)
                 .put("Text", text)
                 .put("Time", time)
+                .put("Source", "irc")
                 .put("Parts", JSONArray().put(JSONObject().put("Type", "text").put("Content", text).put("Src", "").put("Alt", "")))
             fresh.add(messageFrom(json, ids.getAndIncrement()))
         }
@@ -546,11 +955,20 @@ class DuoStore(private val context: Context) {
         val kept = ArrayList<ChatMessage>(fresh.size)
         for (msg in fresh) {
             if (msg.user.isBlank() || (msg.text.isBlank() && msg.parts.isEmpty())) continue
+            if (hideIgnoredIrc(msg)) {
+                if (loggedKeys.add(messageKey(msg))) {
+                    heldIgnored.add(msg)
+                    if (saveDailyLogs) appendLog(msg)
+                }
+                continue
+            }
             if (absorb(msg, kept)) continue
             if (!loggedKeys.add(messageKey(msg))) continue
             kept.add(msg)
-            if (saveDailyLogs) appendLog(msg)
+            chatterNotes.remember(msg)
+            if (!msg.ephemeral && saveDailyLogs) appendLog(msg)
         }
+        chatterNotes.flush()
         if (kept.isEmpty()) return
         messages.addAll(kept)
         chimeAll(kept)
@@ -602,6 +1020,7 @@ class DuoStore(private val context: Context) {
             }
             else -> screen = id
         }
+        releaseTimers()
         userPanel = null
         if (id == "error-log") loadErrorText()
         if (id == "twitch-chat" || id == "youtube-chat") logLine("Showing $id.")
@@ -1263,9 +1682,20 @@ class DuoStore(private val context: Context) {
     private fun readLog(day: String): List<ChatMessage> {
         val file = logFile(day)
         if (!file.exists()) return emptyList()
-        return file.readLines().mapNotNull { line ->
-            if (line.isBlank()) return@mapNotNull null
-            runCatching { messageFrom(JSONObject(line), ids.getAndIncrement()) }.getOrNull()
+        return try {
+            // Shared read, so a log another writer still has open does not throw.
+            java.io.FileInputStream(file).bufferedReader().use { reader ->
+                reader.readLines().mapNotNull { line ->
+                    if (line.isBlank()) return@mapNotNull null
+                    runCatching { messageFrom(JSONObject(line), ids.getAndIncrement()) }.getOrNull()
+                }
+            }
+        } catch (ex: java.io.IOException) {
+            val msg = ex.message.orEmpty()
+            val locked = msg.contains("used by another", true) || msg.contains("being used", true) ||
+                msg.contains("sharing violation", true) || msg.contains("locked", true)
+            if (!locked) logError(ex)
+            emptyList()
         }
     }
 
@@ -1331,6 +1761,17 @@ class DuoStore(private val context: Context) {
             showErrorLog = if (json.has("ShowErrorLog")) json.getBoolean("ShowErrorLog") else false
             highlightChannel = if (json.has("HighlightChannel")) json.getBoolean("HighlightChannel") else true
             highlightSounds = if (json.has("HighlightSounds")) json.getBoolean("HighlightSounds") else true
+            soundVolume = json.optInt("SoundVolume", 100).coerceIn(0, 100)
+            highlightVolume = soundVolume
+            capsFilter = if (json.has("CapsFilter")) json.getBoolean("CapsFilter") else false
+            statsSpoken = if (json.has("StatsSpokenWords")) json.getBoolean("StatsSpokenWords") else false
+            ircIgnored.clear()
+            json.optJSONArray("IrcIgnored")?.let { array ->
+                for (i in 0 until array.length()) {
+                    val name = array.optString(i).trim().trimStart('@')
+                    if (name.isNotEmpty() && ircIgnored.none { it.equals(name, true) }) ircIgnored.add(name)
+                }
+            }
             twitchClientId = json.optString("TwitchClientId")
             highlights.clear()
             json.optJSONArray("Highlights")?.let { array ->
@@ -1376,6 +1817,10 @@ class DuoStore(private val context: Context) {
             json.put("ShowErrorLog", showErrorLog)
             json.put("HighlightChannel", highlightChannel)
             json.put("HighlightSounds", highlightSounds)
+            json.put("SoundVolume", soundVolume)
+            json.put("CapsFilter", capsFilter)
+            json.put("StatsSpokenWords", statsSpoken)
+            json.put("IrcIgnored", JSONArray(ircIgnored))
             json.put("TwitchClientId", twitchClientId.trim())
             json.put("Highlights", JSONArray().apply {
                 highlights.forEach { put(JSONObject().put("Word", it.word).put("Color", it.color).put("Note", it.note)) }
@@ -1595,6 +2040,7 @@ class DuoStore(private val context: Context) {
             id = id,
             platform = json.optString("Platform"),
             user = json.optString("User"),
+            login = json.optString("Login"),
             text = json.optString("Text"),
             time = json.optString("Time"),
             replyUser = json.optString("ReplyUser"),
@@ -1602,7 +2048,10 @@ class DuoStore(private val context: Context) {
             subYears = json.optString("SubYears"),
             nameColor = json.optString("NameColor"),
             badges = json.optJSONArray("Badges").toBadges(),
-            parts = json.optJSONArray("Parts").toParts()
+            parts = json.optJSONArray("Parts").toParts(),
+            feed = json.optString("Feed"),
+            source = json.optString("Source"),
+            bits = json.optInt("Bits", 0)
         )
     }
 
@@ -1616,6 +2065,9 @@ class DuoStore(private val context: Context) {
             .put("ReplyText", msg.replyText)
             .put("SubYears", msg.subYears)
             .put("NameColor", msg.nameColor)
+            .put("Feed", msg.feed)
+            .put("Source", msg.source)
+            .put("Bits", msg.bits)
             .put("Badges", JSONArray().apply { msg.badges.forEach { put(JSONObject().put("Src", it.src).put("Alt", it.alt)) } })
             .put("Parts", JSONArray().apply {
                 msg.parts.forEach {

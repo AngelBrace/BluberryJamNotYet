@@ -54,7 +54,95 @@ public static class Notices
                 return chord.Name;
         }
 
+        // The dropdown shows a caption. Saving and playback still use the solfege id.
+        foreach (var chord in Chords)
+        {
+            if (ChordCaption(chord.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
+                return chord.Name;
+        }
+
         return Chords[0].Name;
+    }
+
+    public static string ChordCaption(string name)
+    {
+        foreach (var chord in Chords)
+        {
+            if (!chord.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (chord.Notes.Length != 3)
+                return chord.Name;
+            var title = ChordTitle(chord.Notes);
+            return title.Length == 0 ? chord.Name : title + "  " + chord.Name;
+        }
+
+        return name;
+    }
+
+    private static readonly string[] PitchLetters = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    private static int PitchClass(string note)
+    {
+        if (note.StartsWith("High ", StringComparison.Ordinal))
+            note = note["High ".Length..];
+        return note switch
+        {
+            "Do" => 0,
+            "Re" => 2,
+            "Mi" => 4,
+            "Fa" => 5,
+            "So" => 7,
+            "La" => 9,
+            "Ti" => 11,
+            _ => -1
+        };
+    }
+
+    // Named from the pitch set, ignoring order. High Do is the same class as Do.
+    private static string ChordTitle(string[] notes)
+    {
+        if (notes.Length != 3)
+            return "";
+        var classes = new int[3];
+        for (var i = 0; i < 3; i++)
+        {
+            var pitch = PitchClass(notes[i]);
+            if (pitch < 0)
+                return "";
+            classes[i] = pitch;
+        }
+
+        if (classes[0] == classes[1] || classes[0] == classes[2] || classes[1] == classes[2])
+            return "";
+
+        (int Mid, int High, string Quality)[] shapes =
+        [
+            (4, 7, "major"),
+            (3, 7, "minor"),
+            (3, 6, "diminished"),
+            (4, 8, "augmented"),
+            (5, 7, "sus4"),
+            (2, 7, "sus2"),
+            (2, 4, "add2"),
+            (4, 5, "add4")
+        ];
+
+        foreach (var (mid, high, quality) in shapes)
+        {
+            foreach (var root in classes)
+            {
+                var one = (classes[0] - root + 12) % 12;
+                var two = (classes[1] - root + 12) % 12;
+                var three = (classes[2] - root + 12) % 12;
+                var low = Math.Min(one, Math.Min(two, three));
+                var top = Math.Max(one, Math.Max(two, three));
+                var middle = one + two + three - low - top;
+                if (low == 0 && middle == mid && top == high)
+                    return PitchLetters[root] + " " + quality;
+            }
+        }
+
+        return "";
     }
 
     public static string[] ChordNotes(string? name)

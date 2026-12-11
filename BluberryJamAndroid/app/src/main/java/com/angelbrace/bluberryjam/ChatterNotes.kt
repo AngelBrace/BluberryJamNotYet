@@ -14,6 +14,7 @@ data class ChatterNoteRecord(
     var platform: String = "",
     var nick: String = "",
     var text: String = "",
+    var timeZoneId: String = "",
     var friend: Boolean = false,
     var nice: Boolean = false,
     var naughty: Boolean = false,
@@ -119,13 +120,15 @@ class ChatterNotes(private val file: File) {
         if (who.isEmpty()) return false
         val platformKey = platform.trim().lowercase().ifEmpty { "twitch" }
         val also = parseAlso(alsoRaw, who)
-        val blank = text.isBlank() && !friend && !nice && !naughty && also.isEmpty()
         val key = keyFor(platformKey, who)
+        val existing = byKey[key]
+        val zone = existing?.timeZoneId ?: ""
+        val blank = text.isBlank() && !friend && !nice && !naughty && also.isEmpty() && zone.isBlank()
         if (blank) {
             if (byKey.remove(key) != null) save()
             return true
         }
-        val note = byKey.getOrPut(key) {
+        val note = existing ?: byKey.getOrPut(key) {
             val now = stampNow()
             ChatterNoteRecord(key = key, platform = platformKey, nick = who, firstSeen = now, lastSeen = now)
         }
@@ -230,6 +233,7 @@ class ChatterNotes(private val file: File) {
                 platform = field("Platform", "platform"),
                 nick = clean(field("Nick", "nick")),
                 text = field("Text", "text"),
+                timeZoneId = field("TimeZoneId", "timeZoneId"),
                 friend = json.optBoolean("Friend", json.optBoolean("friend")),
                 nice = json.optBoolean("Nice", json.optBoolean("nice")),
                 naughty = json.optBoolean("Naughty", json.optBoolean("naughty")),
@@ -249,6 +253,7 @@ class ChatterNotes(private val file: File) {
                 .put("Platform", note.platform)
                 .put("Nick", note.nick)
                 .put("Text", note.text)
+                .put("TimeZoneId", note.timeZoneId)
                 .put("Friend", note.friend)
                 .put("Nice", note.nice)
                 .put("Naughty", note.naughty)

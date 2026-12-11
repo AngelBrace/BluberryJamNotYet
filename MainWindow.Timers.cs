@@ -243,7 +243,8 @@ public partial class MainWindow
         if (chime)
         {
             NoteHighlightArrival();
-            Highlights.PlayTimerChime();
+            if (_timerSounds)
+                Highlights.PlayTimerChime();
         }
     }
 

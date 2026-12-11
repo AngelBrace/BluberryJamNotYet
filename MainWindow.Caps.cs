@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace BluberryJam;
 
@@ -63,7 +64,10 @@ public partial class MainWindow
 
     private CapsChoice AskCaps(TextBox box, string message)
     {
-        var owner = Window.GetWindow(box) ?? this;
+        // The compose box's own window. The main window is the Desktop while panels are popped out,
+        // so it is the owner only when the box is already in it. ShowDialog disables every window
+        // and Windows then activates that Desktop; Show keeps the panel in front, like Bluberry Messages.
+        var owner = WindowOf(box);
         var dialog = new Window
         {
             Title = "All Caps Warning",
@@ -111,17 +115,17 @@ public partial class MainWindow
         send.Click += (_, _) =>
         {
             choice = CapsChoice.Send;
-            dialog.DialogResult = true;
+            dialog.Close();
         };
         lower.Click += (_, _) =>
         {
             choice = CapsChoice.Lower;
-            dialog.DialogResult = true;
+            dialog.Close();
         };
         edit.Click += (_, _) =>
         {
             choice = CapsChoice.Edit;
-            dialog.DialogResult = false;
+            dialog.Close();
         };
         var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(12, 0, 12, 16) };
         buttons.Children.Add(send);
@@ -135,7 +139,48 @@ public partial class MainWindow
         root.Children.Add(scroller);
         dialog.Content = root;
         dialog.ContentRendered += (_, _) => heading.Focus();
-        dialog.ShowDialog();
+        dialog.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape)
+                return;
+            choice = CapsChoice.Edit;
+            e.Handled = true;
+            dialog.Close();
+        };
+
+        var open = true;
+        var restoring = false;
+        dialog.Closing += (_, _) => open = false;
+        var frame = new DispatcherFrame();
+        dialog.Closed += (_, _) => frame.Continue = false;
+        // Owned by the compose window, so the warning stays above that panel. If the Desktop
+        // still takes the foreground, put the warning back on the panel the user was typing in.
+        void KeepOnPanel()
+        {
+            if (!open || restoring || ReferenceEquals(owner, this))
+                return;
+            if (!IsActive || dialog.IsActive)
+                return;
+            restoring = true;
+            dialog.Activate();
+            Dispatcher.BeginInvoke(() => restoring = false, DispatcherPriority.ApplicationIdle);
+        }
+
+        dialog.Deactivated += (_, _) => Dispatcher.BeginInvoke(KeepOnPanel, DispatcherPriority.Input);
+        if (!ReferenceEquals(owner, this))
+            owner.Activate();
+        dialog.Show();
+        Dispatcher.BeginInvoke(KeepOnPanel, DispatcherPriority.Input);
+        try
+        {
+            Dispatcher.PushFrame(frame);
+        }
+        finally
+        {
+            if (dialog.IsVisible)
+                dialog.Close();
+        }
+
         return choice;
     }
 
@@ -147,44 +192,46 @@ public partial class MainWindow
         MinHeight = 28
     };
 
-    // Letters only. A word is a run of letters. Two or more uppercase letters in a row,
-    // or a message whose letters are all uppercase (a single letter does not), warns.
+    // A qualifying word has at least two letters and every letter is uppercase.
+    // Title case (Hello) does not qualify. Digits, emoji, and punctuation are not letters and split words.
+    // The warning fires only when one sentence has more than one qualifying word.
     private static bool AllCapsLine(string text)
     {
-        var letters = 0;
-        var upperLetters = 0;
+        var shouts = 0;
         var wordLetters = 0;
         var wordUpper = 0;
-        var shout = false;
 
         void CloseWord()
         {
             if (wordLetters >= 2 && wordUpper == wordLetters)
-                shout = true;
+                shouts++;
             wordLetters = 0;
             wordUpper = 0;
         }
 
         foreach (var c in text)
         {
+            if (c is '.' or '!' or '?' or '\n' or '\r')
+            {
+                CloseWord();
+                if (shouts > 1)
+                    return true;
+                shouts = 0;
+                continue;
+            }
+
             if (!char.IsLetter(c))
             {
                 CloseWord();
                 continue;
             }
 
-            letters++;
             wordLetters++;
             if (char.IsUpper(c))
-            {
-                upperLetters++;
                 wordUpper++;
-            }
         }
 
         CloseWord();
-        if (shout)
-            return true;
-        return letters >= 2 && upperLetters == letters;
+        return shouts > 1;
     }
 }

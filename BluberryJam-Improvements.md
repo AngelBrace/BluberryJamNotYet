@@ -71,7 +71,7 @@ Repo: https://github.com/AngelBrace/BluberryJamNotYet
 - Bubble button on the tab strip. Chat and Word open in their own windows, not the stream browser.
 - Bubble pages pack the current list once. They do not follow live chat.
 - Bubble bookmarks rewrite to the folder the exe is in, so an old Debug path is replaced.
-- Browser loads four unpacked extensions: uBlock Origin, SponsorBlock, Dark Reader, Return YouTube Dislike.
+- Browser loads three unpacked extensions: uBlock Origin, SponsorBlock, Return YouTube Dislike.
 
 ## Notes and nick menu
 

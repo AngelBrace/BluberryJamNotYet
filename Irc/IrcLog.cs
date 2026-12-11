@@ -27,12 +27,7 @@ public sealed class IrcLog
             var path = Path.Combine(Folder, FileNameFor(channel, DateTime.Now));
             if (!File.Exists(path))
                 return "";
-            var text = File.ReadAllText(path);
-            if (text.Length <= 1_500_000)
-                return text;
-            var cut = text.Length - 400_000;
-            var nl = text.IndexOf('\n', cut);
-            return text[(nl < 0 ? cut : nl + 1)..];
+            return ReadTextShared(path);
         }
         catch (Exception ex)
         {
@@ -182,7 +177,7 @@ public sealed class IrcLog
             if (!File.Exists(path))
                 return found;
 
-            foreach (var line in ReadTail(path))
+            foreach (var line in ReadLines(path))
             {
                 if (!TryParseHistory(line, out var rows))
                     continue;
@@ -197,17 +192,37 @@ public sealed class IrcLog
         return found;
     }
 
-    private static IEnumerable<string> ReadTail(string path)
+    private static IEnumerable<string> ReadLines(string path)
     {
-        var text = File.ReadAllText(path);
-        if (text.Length > 1_500_000)
+        var text = ReadTextShared(path);
+        if (text.Length == 0)
+            return Array.Empty<string>();
+        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    // The logger keeps this file open to append, and OneDrive may lock it too.
+    private static string ReadTextShared(string path)
+    {
+        var sb = new StringBuilder();
+        try
         {
-            var cut = text.Length - 400_000;
-            var nl = text.IndexOf('\n', cut);
-            text = text[(nl < 0 ? cut : nl + 1)..];
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var buffer = new char[8192];
+            int n;
+            while ((n = reader.Read(buffer, 0, buffer.Length)) > 0)
+                sb.Append(buffer, 0, n);
+        }
+        catch (IOException)
+        {
+            // Still locked. Keep whatever was already read.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Still locked. Keep whatever was already read.
         }
 
-        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return sb.ToString();
     }
 
     private static bool TryParseHistory(string line, out List<IrcChatLine> rows)

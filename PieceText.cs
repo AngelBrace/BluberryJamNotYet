@@ -55,6 +55,7 @@ sealed class PieceText : TextBlock
             FontSize = piece.FontSize;
         FontWeight = piece.Weight;
         FontStyle = piece.FontStyle;
+        TextDecorations = shade || !piece.Underline ? null : System.Windows.TextDecorations.Underline;
         Foreground = shade ? piece.ShadowBrush : piece.Foreground;
         Background = shade ? null : piece.HighlightBrush;
         ToolTip = shade || string.IsNullOrEmpty(piece.Tip) ? null : piece.Tip;

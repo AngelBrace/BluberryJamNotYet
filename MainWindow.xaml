@@ -217,7 +217,8 @@
                         <Grid>
                             <local:PieceText Shade="True" Margin="-1,1,1,-1" IsHitTestVisible="False"/>
                             <TextBlock Text="{Binding Text}" FontSize="{TemplateBinding FontSize}"
-                                       Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"/>
+                                       Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"
+                                       FontStyle="{Binding FontStyle}" TextDecorations="{Binding Decorations}"/>
                         </Grid>
                     </ControlTemplate>
                 </Button.Template>
@@ -242,7 +243,10 @@
         <DataTemplate x:Key="ChatRow">
             <Border Margin="{Binding RowGap}" Padding="{DynamicResource MessagePad}" CornerRadius="6" Background="{Binding Background}"
                     BorderBrush="{Binding RowBorder}" BorderThickness="{Binding RowEdge}"
+                    MouseMove="ChatRow_BlankMove"
+                    MouseLeave="ChatRow_BlankLeave"
                     MouseLeftButtonUp="ChatRow_Click"
+                    PreviewMouseRightButtonUp="ChatRow_PreviewRightClick"
                     MouseRightButtonUp="ChatRow_RightClick">
                 <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
@@ -315,6 +319,18 @@
                         </StackPanel>
                     </DockPanel>
                     <TextBlock Text="{Binding BerryLabel}" Foreground="{Binding BerryBrush}" FontSize="12" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding LocalClock}" Foreground="{DynamicResource ThemeText}" FontSize="13" Margin="0,4,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding LocalClock}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource ThemeMuted}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Text}" Foreground="{DynamicResource ThemeText}" TextWrapping="Wrap" Margin="0,4,0,0">
                         <TextBlock.Style>
@@ -593,6 +609,9 @@
                             <Button Content="⚙" Tag="highlights" Click="PanelGear_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0" Margin="8,0,0,4"
                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe UI Symbol"
                                     AutomationProperties.Name="Highlights settings" ToolTip="Font and row height for Highlights."/>
+                            <Button x:Name="HighlightSoundBtn" Click="HighlightSoundIcon_Click" DockPanel.Dock="Right" Width="26" Height="26" Padding="0" Margin="4,0,0,4"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                    Content="&#xE767;" AutomationProperties.Name="Highlight sounds" ToolTip="Highlight sounds are on."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightFloatClose" Content="X" AutomationProperties.Name="Close panel" Tag="highlights" DockPanel.Dock="Right" Click="FloatClose_Click" Padding="10,4" Margin="12,0,0,4" Visibility="Collapsed"
                                     ToolTip="Close this window and dock the panel back in BluberryJam."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightDesktop" Content="Desktop" DockPanel.Dock="Right" Click="Desktop_Click" Padding="10,4" Margin="8,0,0,4" Visibility="Collapsed"
@@ -604,7 +623,7 @@
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeHighlights" Content="Highlights" Tag="highlights" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
                                     ToolTip="Lines that match your highlight words."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeChannel" Content="Channel" Tag="channel" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
-                                    ToolTip="Lines from or about the open Twitch channel."/>
+                                    ToolTip="Messages from the channel founder."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeMe" Content="Me" Tag="me" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
                                     ToolTip="Lines that mention or reply to your Me name from Setup."/>
                             <Button Height="26" VerticalAlignment="Center" x:Name="HighlightModeSystem" Content="System" Tag="system" Click="HighlightMode_Click" Margin="0,0,4,4" Padding="10,4"
@@ -685,6 +704,10 @@
                                             Background="#9146FF" Foreground="White" BorderThickness="0" FontWeight="Bold" Padding="16,6"
                                             ToolTip="Create this timer. Enter does the same. This does not send chat."/>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Button x:Name="TimerSoundBtn" Click="TimerSoundIcon_Click" Height="26" MinWidth="30" Padding="0"
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                                FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE767;"
+                                                AutomationProperties.Name="Timer chime" ToolTip="Timer chime is on."/>
                                         <Button Content="✦" AutomationProperties.Name="Custom buttons" Tag="{Binding ElementName=TimerBox}" Click="ReplyDiamond_Click" Height="26" MinWidth="30" Padding="6,0"
                                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
                                                 FontSize="16" FontFamily="Segoe UI Symbol" ToolTip="Custom buttons."/>
@@ -748,6 +771,10 @@
                             <TextBlock Grid.Column="1" x:Name="ForgetUnique" Text="Chatters 0/0" Foreground="{DynamicResource ThemeMuted}" FontSize="12"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="NoWrap" Margin="12,0"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <Button x:Name="ForgetSoundBtn" Click="ForgetSoundIcon_Click" Height="26" Width="26" Padding="0" Margin="4,0,0,0" VerticalAlignment="Center"
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                        FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE767;"
+                                        AutomationProperties.Name="Arrival bell" ToolTip="Arrival bell is on."/>
                                 <Button Content="Clear" Click="ForgetClear_Click" Height="26" Padding="10,0" Margin="4,0,0,0" VerticalAlignment="Center"
                                         ToolTip="Clear the edit line."/>
                             <Button x:Name="ForgetDesktop" Content="Desktop" Click="Desktop_Click" Height="26" Padding="10,0" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
@@ -912,6 +939,8 @@
                                 ToolTip="Draw on a sheet. Wheel zooms, and Space or the middle button pans."/>
                         <Button x:Name="ScratchCopied" Content="Copied" Tag="copied" Click="ScratchView_Click" Margin="0,0,4,0" Padding="10,4"
                                 ToolTip="Lines you copied. Delete works only here."/>
+                        <Button x:Name="ScratchStats" Content="Statistics" Tag="stats" Click="ScratchView_Click" Margin="0,0,4,0" Padding="10,4"
+                                ToolTip="Who spoke, who said hello or goodbye, and how many words. This day is the ForgetMeNot window. Open log is the log in LogViewer."/>
                         <Button x:Name="ScratchNotes" Content="Notes" Tag="notes" Click="ScratchView_Click" Padding="10,4"
                                 ToolTip="One note for each person. Click a nickname to edit the note, Friend, Nice, Naughty, and also known as."/>
                     </StackPanel>
@@ -946,6 +975,62 @@
                             </DockPanel>
                         </Border>
                         <ItemsControl x:Name="CopiedList" Style="{StaticResource VirtualChatList}"/>
+                    </DockPanel>
+                    <DockPanel x:Name="StatsPage" Visibility="Collapsed" Background="{DynamicResource ThemeWindow}">
+                        <Border DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="StatsAnnualRecap" Content="Annual recap" HorizontalAlignment="Left"
+                                            Click="AnnualRecap_Click" Padding="10,4"
+                                            ToolTip="Open your Twitch annual recap in the browser. Nothing is sent to chat."/>
+                                    <Button x:Name="StatsSourceDay" Content="This day" Tag="day" Click="StatsSource_Click"
+                                            Margin="12,0,4,0" Padding="10,4"
+                                            ToolTip="Distinct chatters, hellos, goodbyes, and words in this ForgetMeNot day."/>
+                                    <Button x:Name="StatsSourceLog" Content="Open log" Tag="log" Click="StatsSource_Click"
+                                            Padding="10,4" IsEnabled="False"
+                                            ToolTip="The same counts for the log open in LogViewer."/>
+                                    <CheckBox x:Name="StatsSpokenToggle" Content="Spoken words" Margin="12,0,0,0"
+                                              VerticalAlignment="Center" IsChecked="False"
+                                              Foreground="{DynamicResource ThemeText}"
+                                              Checked="StatsSpokenWords_Changed" Unchecked="StatsSpokenWords_Changed"
+                                              AutomationProperties.Name="Spoken words"
+                                              ToolTip="Count only spoken words. An emote in a message is not a word. Hello, goodbye, and who spoke stay the same."/>
+                                </StackPanel>
+                                <TextBlock x:Name="StatsSourceLine" Margin="0,6,0,0" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeText}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                <TextBlock x:Name="StatsLogHint" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource ThemeMuted}" Visibility="Collapsed"
+                                           Text="Open a log in LogViewer."/>
+                            </StackPanel>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="16,14">
+                                <DockPanel LastChildFill="True" Margin="0,0,0,14">
+                                    <Button x:Name="StatsCopy" Content="Copy" DockPanel.Dock="Right"
+                                            VerticalAlignment="Top" Padding="10,4" Margin="12,0,0,0"
+                                            Click="StatsCopy_Click" Visibility="Collapsed"
+                                            AutomationProperties.Name="Copy statistics"
+                                            ToolTip="Copy these statistics as one line, with the date and time."/>
+                                    <StackPanel>
+                                        <TextBlock x:Name="StatsEmpty" Text="Nobody has spoken in this window yet."
+                                                   Foreground="{DynamicResource ThemeMuted}" FontSize="14" TextWrapping="Wrap"
+                                                   Visibility="Collapsed"/>
+                                        <TextBlock x:Name="StatsChatters" Foreground="{DynamicResource ThemeText}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="StatsHellos" Foreground="{DynamicResource ThemeText}" FontSize="15" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="StatsGoodbyes" Foreground="{DynamicResource ThemeText}" FontSize="15" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="StatsYou" Foreground="{DynamicResource ThemeText}" FontSize="15" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Grid x:Name="StatsChart">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Canvas x:Name="StatsPie" Width="240" Height="240" Margin="0,0,20,0"/>
+                                    <StackPanel x:Name="StatsLegend" Grid.Column="1" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
                     </DockPanel>
                     <DockPanel x:Name="NotesPage" Visibility="Collapsed" Background="{DynamicResource ThemeWindow}">
                         <Border DockPanel.Dock="Top" Background="{DynamicResource ThemeBar}" Padding="8,6">
@@ -1014,6 +1099,10 @@
                                    TextTrimming="CharacterEllipsis"
                                    ToolTip="The live stream title. It updates when Twitch does, and a chime plays when the stream goes live or the title changes."/>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="StreamTitleSoundBtn" Click="StreamTitleSoundIcon_Click" Width="26" Height="26" Padding="0" Margin="8,0,0,0"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE767;" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Stream title chime" ToolTip="Stream title chime is on."/>
                             <Button x:Name="TwitchEmotesBtn" Content="☺ Emotes" Padding="10,4" Margin="8,0,0,0"
                                     FontFamily="Segoe UI Symbol" Visibility="Collapsed"/>
                             <Button x:Name="TwitchDesktop" Content="Desktop" Click="Desktop_Click" Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
@@ -1228,8 +1317,39 @@
                                  KeyDown="BrowserAddress_KeyDown" GotKeyboardFocus="BrowserAddress_GotFocus"/>
                     </DockPanel>
                 </Border>
-                <Grid x:Name="BrowserHost">
+                <Border DockPanel.Dock="Bottom" Background="{DynamicResource ThemeBar}"
+                        BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="0,1,0,0" Padding="8,6">
+                    <DockPanel LastChildFill="True">
+                        <Button x:Name="RecordButton" Content="Record" DockPanel.Dock="Left" Click="Record_Click"
+                                Padding="10,4" Margin="0,0,4,0"
+                                ToolTip="Record this channel to Documents\BluberryJam\Recordings."/>
+                        <Button Content="Play" DockPanel.Dock="Left" Click="PlayRecording_Click"
+                                Padding="10,4" Margin="0,0,4,0"
+                                ToolTip="Play the recording chosen in the list."/>
+                        <Button Content="Stop" DockPanel.Dock="Left" Click="Stop_Click"
+                                Padding="10,4" Margin="0,0,4,0"
+                                ToolTip="Stop the recording or the playback."/>
+                        <Button DockPanel.Dock="Left" Click="RecordingBack_Click"
+                                Padding="10,4" Margin="0,0,4,0"
+                                FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                Content="&#xEB9E;" AutomationProperties.Name="Back"
+                                ToolTip="Back about 10 seconds."/>
+                        <Button DockPanel.Dock="Left" Click="RecordingForward_Click"
+                                Padding="10,4" Margin="0,0,8,0"
+                                FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                Content="&#xEB9D;" AutomationProperties.Name="Forward"
+                                ToolTip="Forward about 10 seconds."/>
+                        <ComboBox x:Name="RecordingList" Height="26" MinWidth="180" MaxDropDownHeight="280"
+                                  VerticalContentAlignment="Center"
+                                  ToolTip="Saved recordings. Choose Live to return to the channel."
+                                  SelectionChanged="RecordingList_SelectionChanged"/>
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="BrowserHost" Background="Black">
                     <wv2:WebView2 x:Name="BrowserView"/>
+                    <MediaElement x:Name="RecordingPlayer" Visibility="Collapsed" Stretch="Uniform"
+                                  LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True"
+                                  MediaFailed="RecordingPlayer_MediaFailed" MediaEnded="RecordingPlayer_MediaEnded"/>
                 </Grid>
             </DockPanel>
 
@@ -1312,6 +1432,8 @@
                                 ToolTip="Open the selected day as LogViewer. The tab shows the date so it is not the live log."/>
                         <Button Content="Open folder" Click="OpenLogsFolder_Click" Padding="12,4" Margin="0,0,8,0"
                                 ToolTip="Open Documents\BluberryJam\Logs in File Explorer. Read a .txt file in your own editor."/>
+                        <Button Content="Open recordings folder" Click="OpenRecordingsFolder_Click" Padding="12,4" Margin="0,0,8,0"
+                                ToolTip="Open Documents\BluberryJam\Recordings in File Explorer."/>
                         <Button Content="Open error log" Click="OpenErrorLog_Click" Padding="12,4"
                                 ToolTip="Open Documents\BluberryJam\BluberryJam-error.log. It starts empty each time BluberryJam opens, so it only holds this session."/>
                     </StackPanel>
@@ -1556,13 +1678,23 @@
                     <Border Height="1" Background="{DynamicResource ThemeBorder}" Margin="0,8,0,12"/>
 
                     <TextBlock Text="Highlights" Foreground="{DynamicResource ThemeText}" FontWeight="SemiBold" Margin="0,12,0,2"/>
-                    <TextBlock Text="A saved word keeps its color, and the note stays with that color. Click a default color note to hear it. Highlight channel paints the open Twitch name in green." Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBlock Text="A saved word keeps its color, and the note stays with that color. Click a default color note to hear it. Add a channel name here if you want that name painted." Foreground="{DynamicResource ThemeMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"/>
                     <DockPanel LastChildFill="True" Margin="0,0,0,8">
                         <Button Content="Add" DockPanel.Dock="Right" Click="AddHighlight_Click" Padding="12,4" Margin="8,0,0,0"/>
                         <TextBox x:Name="HighlightWordBox" Height="26" VerticalContentAlignment="Center" Padding="6,0"
                                  ToolTip="A word such as pineapple"/>
                     </DockPanel>
                     <TextBlock Text="Default color notes" Foreground="{DynamicResource ThemeText}" Margin="0,0,0,4"/>
+                    <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                        <TextBlock x:Name="SoundVolumeReadout" DockPanel.Dock="Right" Text="100%" MinWidth="44" TextAlignment="Right"
+                                   Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock Text="Volume" DockPanel.Dock="Left" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Slider x:Name="SoundVolumeSlider" Minimum="0" Maximum="100" Value="100"
+                                IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10"
+                                VerticalAlignment="Center"
+                                ToolTip="How loud played sounds are. 100 is full loudness. 0 is silent. The selected color note plays when you release the slider."
+                                ValueChanged="SoundVolume_Changed"/>
+                    </DockPanel>
                     <WrapPanel x:Name="HighlightColorBar" Margin="0,0,0,8">
                         <Button Tag="Orange" Click="PickHighlight_Click" Margin="0,0,6,6" Padding="10,4">
                             <StackPanel><TextBlock Text="Orange" HorizontalAlignment="Center"/><TextBlock Text="Do" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
@@ -1604,9 +1736,6 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <CheckBox x:Name="HighlightChannelToggle" Content="Highlight channel" IsChecked="True"
-                              Foreground="{DynamicResource ThemeText}" Margin="0,0,0,8"
-                              Checked="HighlightChannel_Changed" Unchecked="HighlightChannel_Changed"/>
                     <CheckBox x:Name="HighlightSoundsToggle" Content="Highlight sounds" IsChecked="True"
                               Foreground="{DynamicResource ThemeText}" Margin="0,0,0,8"
                               Checked="HighlightSounds_Changed" Unchecked="HighlightSounds_Changed"/>
@@ -1853,6 +1982,10 @@
                                        ToolTip="Slow mode, followers-only, emote-only, or subs-only, when the channel has one on."/>
 
 
+                            <Button x:Name="IrcMentionSoundBtn" Click="IrcMentionSoundIcon_Click" Width="26" Height="26" Padding="0" Margin="8,0,0,0"
+                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeText}"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE767;" VerticalAlignment="Center"
+                                    AutomationProperties.Name="IRC mention sound" ToolTip="IRC mention sound is on."/>
                             <Button x:Name="TwitchIrcConnect" Content="Connect" Click="IrcConnect_Click"
                                     Padding="12,4" Margin="8,0,0,0"
                                     ToolTip="Fetch a token from Twitch and join the checked channel."/>

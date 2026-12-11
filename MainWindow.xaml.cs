@@ -69,6 +69,10 @@ public partial class MainWindow : Window
     private DateTime _openLogDay;
     private int _keptForgetStart = 7;
     private DateTime _windowStart = DateTime.Today;
+    private DateTime _ownHelloAt = DateTime.MinValue;
+    private DateTime _ownGoodbyeAt = DateTime.MinValue;
+    private int _speechHold;
+    private readonly Dictionary<string, string> _berrySeen = new(StringComparer.OrdinalIgnoreCase);
     private bool _buttonsWaiting;
     private DateTime? _streamEndedAt;
     private DateTime _dayHeldFor;
@@ -97,7 +101,6 @@ public partial class MainWindow : Window
     private string _highlightQuery = "";
     private string _userPanelName = "";
     private ChatMessage? _sharedSource;
-    private const int MaxLiveMessages = 1000;
     private readonly ObservableCollection<ChatMessage> _youTubePool = new();
     private readonly ObservableCollection<ChatMessage> _eventTwitchPool = new();
     private ChatMessage? _duoHintTarget;
@@ -125,6 +128,9 @@ public partial class MainWindow : Window
     {
         SourceInitialized += (_, _) => PaintTitleBar(this);
         InitializeComponent();
+        WatchIrcRowOrder();
+        SoundVolumeSlider.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler(SoundVolume_DragStarted));
+        SoundVolumeSlider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(SoundVolume_DragCompleted));
         IrcComposer.ReplyChanged += PaintDuoReply;
         NoteSplash("Window");
         if (!_nickTabRegistered)
@@ -168,7 +174,11 @@ public partial class MainWindow : Window
         ChatterNotes.Load();
         LinkBook.Load();
         ShowForgetBuilder();
-        _dayTimer.Tick += (_, _) => ForgetWindowTick();
+        _dayTimer.Tick += (_, _) =>
+        {
+            ForgetWindowTick();
+            RefreshNoteClocks();
+        };
         _dayTimer.Start();
         _forgetQuietTimer.Tick += (_, _) => ForgetQuietTick();
         _forgetQuietTimer.Start();
@@ -416,6 +426,7 @@ public partial class MainWindow : Window
     private string _pooledMe = "";
     private readonly HashSet<ChatMessage> _dismissedHighlights = new();
     private readonly HashSet<string> _dismissedHighlightKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ackedHighlightKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ChatMessage>> _clearedHighlights = new(StringComparer.Ordinal);
     private List<ChatMessage>? _highlightSource;
     private List<ChatMessage> _todayLog = new();
@@ -424,8 +435,14 @@ public partial class MainWindow : Window
     private int _highlightFillEpoch;
     private bool _showWordCount;
     private string _lastHighlightMode = "highlights";
+    // Round-trips the old setting. The channel name is not painted from it.
     private bool _highlightChannel = true;
     private bool _highlightSounds = true;
+    private bool _timerSounds = true;
+    private bool _ircMentionSounds = true;
+    private bool _streamTitleSounds = true;
+    private int _soundVolume = 100;
+    private bool _volumeDragging;
     private bool _clock12;
     private readonly ForgetMeNotBoard _forgetTwitch = new();
     private readonly ForgetMeNotBoard _forgetYouTube = new();
@@ -541,6 +558,9 @@ public partial class MainWindow : Window
             Height = lists.WindowHeight;
         }
 
+        _currentMessagesWidth = lists.CurrentMessagesWidth;
+        _currentMessagesHeight = lists.CurrentMessagesHeight;
+
         var twitchDefault = DefaultName(TwitchChannels);
         EmoteCatalog.SetChannel(twitchDefault);
         if (!string.IsNullOrEmpty(twitchDefault))
@@ -562,6 +582,11 @@ public partial class MainWindow : Window
         _readability = SnapReadability(lists.Readability);
         _highlightChannel = lists.HighlightChannel;
         _highlightSounds = lists.HighlightSounds;
+        _timerSounds = lists.TimerSounds;
+        _ircMentionSounds = lists.IrcMentionSounds;
+        _streamTitleSounds = lists.StreamTitleSounds;
+        _soundVolume = Math.Clamp(lists.SoundVolume, 0, 100);
+        Highlights.Volume = _soundVolume;
         _clock12 = lists.Clock12Hour;
         TwitchClientIdBox.Text = lists.TwitchClientId ?? "";
         _showTwitch = lists.ShowTwitch ?? true;
@@ -592,8 +617,9 @@ public partial class MainWindow : Window
         }
         TouchHighlightRules();
         ShowHighlightRows();
-        HighlightChannelToggle.IsChecked = _highlightChannel;
         HighlightSoundsToggle.IsChecked = _highlightSounds;
+        SoundVolumeSlider.Value = _soundVolume;
+        SoundVolumeReadout.Text = _soundVolume.ToString(CultureInfo.InvariantCulture) + "%";
         _forgetMeNot = lists.ForgetMeNot;
         ForgetToggle.IsChecked = _forgetMeNot;
         _duoTwitchChat = lists.DuoTwitchChat;
@@ -641,6 +667,8 @@ public partial class MainWindow : Window
         AlsoKnownBox.Text = lists.AlsoKnownAs ?? "";
         _showWordCount = lists.ShowWordCount;
         WordCountToggle.IsChecked = _showWordCount;
+        _statsSpokenWords = lists.StatsSpokenWords;
+        StatsSpokenToggle.IsChecked = _statsSpokenWords;
         ForgetHelloWords.Text = string.IsNullOrWhiteSpace(lists.ForgetHelloWords)
             ? ForgetMeNotBoard.DefaultHelloWords
             : lists.ForgetHelloWords.Trim();
@@ -738,6 +766,7 @@ public partial class MainWindow : Window
         ApplyReadabilityChrome();
         ApplyLook(_messageSample);
         MessagePreview.Content = _messageSample;
+        PaintSoundToggles();
     }
 
     private static void FillFavorites(ObservableCollection<FavoriteItem> target, IEnumerable<string> names, string preferred)
@@ -772,6 +801,8 @@ public partial class MainWindow : Window
             DefaultYouTube = DefaultName(YouTubeVideos),
             WindowWidth = ActualWidth > 0 ? ActualWidth : Width,
             WindowHeight = ActualHeight > 0 ? ActualHeight : Height,
+            CurrentMessagesWidth = _currentMessagesWidth,
+            CurrentMessagesHeight = _currentMessagesHeight,
             LastTwitch = ChannelBox.Text.Trim(),
             LastYouTube = LiveYouTubeBox.Text.Trim(),
             Theme = _theme,
@@ -789,6 +820,10 @@ public partial class MainWindow : Window
             Highlights = _highlights.Select(item => new HighlightEntry { Word = item.Word, Color = item.Color, Note = Highlights.NoteForColor(item.Color) }).ToList(),
             HighlightChannel = _highlightChannel,
             HighlightSounds = _highlightSounds,
+            SoundVolume = _soundVolume,
+            TimerSounds = _timerSounds,
+            IrcMentionSounds = _ircMentionSounds,
+            StreamTitleSounds = _streamTitleSounds,
             Clock12Hour = _clock12,
             ForgetMeNot = _forgetMeNot,
             DuoTwitchChat = _duoTwitchChat,
@@ -812,6 +847,7 @@ public partial class MainWindow : Window
             ForgetMeNotMe = ForgetMeNameToSave(),
             AlsoKnownAs = AlsoKnownBox.Text.Trim(),
             ShowWordCount = _showWordCount,
+            StatsSpokenWords = _statsSpokenWords,
             ForgetHelloWords = ForgetHelloWords.Text.Trim(),
             TwitchClientId = TwitchClientIdBox.Text.Trim(),
             ForgetGoodbyeWords = ForgetGoodbyeWords.Text.Trim(),
@@ -965,6 +1001,7 @@ public partial class MainWindow : Window
         SaveFavoriteLists();
         RefreshGiftClocks();
         RefreshHighlightedViews();
+        RefreshNoteClocks();
         StatusText.Text = on ? "Message times use 12-hour clock." : "Message times use 24-hour clock.";
     }
 
@@ -1273,6 +1310,7 @@ public partial class MainWindow : Window
         ResetLogClouds();
         HideLogProgress();
         ShowTab("log-viewer");
+        NoteLogViewerStats();
     }
 
     private void ShowLogProgress(string title, string status, bool determinate)
@@ -1456,6 +1494,21 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenRecordingsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(RecordingFolder.Folder);
+            Process.Start(new ProcessStartInfo(RecordingFolder.Folder) { UseShellExecute = true });
+            StatusText.Text = "Opened Documents\\BluberryJam\\Recordings.";
+        }
+        catch (Exception ex)
+        {
+            Logger.Log(ex);
+            StatusText.Text = "Could not open the recordings folder.";
+        }
+    }
+
     private void OpenErrorLog_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -1479,10 +1532,13 @@ public partial class MainWindow : Window
         SavedLog.Clear();
         LogViewerTitle.Text = "LogViewer";
         ResetLogClouds();
-        if (_currentTab == "log-viewer")
+        var wasViewer = _currentTab == "log-viewer";
+        if (wasViewer)
             ShowTab(HomeRoom());
         else
             RefreshLogViewerTab();
+        if (!wasViewer || _currentTab != "scratch")
+            NoteLogViewerStats();
     }
 
     private void ResetLogClouds()
@@ -1594,6 +1650,7 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         _appClosing = true;
+        StopRecordingForExit();
         FlushIrcLive();
         _forgetMeTimer.Stop();
         _floatSaveTimer?.Stop();
@@ -1696,6 +1753,7 @@ public partial class MainWindow : Window
         PaintHighlightTab(_currentTab == "highlights");
         if (_currentTab == "log-viewer")
             ApplyLogView();
+        PaintStatsSource();
         HighlightDisplay();
         NoteHighlightArrival();
     }
@@ -1774,6 +1832,11 @@ public partial class MainWindow : Window
             RefreshHighlightedViews();
             _ = OpenTwitchAsync(chosen.Name);
         }
+        else if (kind.StartsWith("YouTube", StringComparison.Ordinal))
+        {
+            PinForgetOwners();
+            RefreshHighlightedViews();
+        }
     }
 
     private void ClearDefault(object sender, string kind)
@@ -1783,6 +1846,11 @@ public partial class MainWindow : Window
 
         SaveFavoriteLists();
         StatusText.Text = $"{item.Name} is no longer the default {kind}.";
+        if (kind.StartsWith("YouTube", StringComparison.Ordinal))
+        {
+            PinForgetOwners();
+            RefreshHighlightedViews();
+        }
     }
 
     private void AddCopied(List<ChatMessage> copied)
@@ -1833,37 +1901,27 @@ public partial class MainWindow : Window
 
         _todayLog = today;
         _todayLogDay = DateTime.Now.ToString("yyyy-MM-dd");
-        if (today.Count > MaxLiveMessages)
-            today = today.GetRange(today.Count - MaxLiveMessages, MaxLiveMessages);
         today = today.Where(InSetTime).ToList();
 
-        var added = 0;
-        _poolQuiet = true;
         await ShowSplashStep("Drawing messages");
+        var prepared = await PrepareTodayOffUiAsync(today, epoch);
+        if (epoch != _logLoad)
+        {
+            AddCopied(copied);
+            return;
+        }
+
+        _stampCursor = prepared.Stamp;
+        foreach (var msg in prepared.Ready)
+            _loggedKeys.Add(MessageKey(msg));
+        foreach (var (piece, emoji) in prepared.Emoji)
+            SupplyEmoji(piece, emoji);
+
+        _poolQuiet = true;
         try
         {
-            foreach (var msg in today)
-            {
-                try
-                {
-                    LogStamp.Apply(msg, ref _stampCursor);
-                    if (!_loggedKeys.Add(MessageKey(msg)))
-                        continue;
-                    ApplyLook(msg);
-                    Messages.Add(msg);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Log(ex);
-                }
-
-                if (++added % 250 == 0)
-                {
-                    await Dispatcher.Yield(DispatcherPriority.Background);
-                    if (epoch != _logLoad)
-                        break;
-                }
-            }
+            foreach (var msg in prepared.Ready)
+                Messages.Add(msg);
         }
         finally
         {
@@ -1888,12 +1946,7 @@ public partial class MainWindow : Window
         foreach (var msg in pending)
             AcceptLive(msg);
         FlushBooks();
-
-        await ShowSplashStep("Highlights");
-        await FillHighlightHistoryAsync();
-        RefreshNotes();
-        if (_currentTab == "highlights")
-            ScrollListToEnd(HighlightFeedList);
+        SweepReplyStyles();
 
         _openLogDay = DateTime.Today;
         var shown = VisibleMessages().Count;
@@ -1933,6 +1986,102 @@ public partial class MainWindow : Window
         RenumberIrcRows();
         RebuildPools();
         LatestButton.Visibility = IsNearBottom(ChatList) ? Visibility.Collapsed : Visibility.Visible;
+        NoteScratchStats();
+        while (_cuePaint.Count > 0)
+            PaintCueSlice();
+
+        // The chat list is ready. Paint it before highlight history walks the rest of the log.
+        await Dispatcher.Yield(DispatcherPriority.Render);
+        if (StartupSplash.Visibility == Visibility.Visible)
+            StartupSplash.Visibility = Visibility.Collapsed;
+        await Dispatcher.Yield(DispatcherPriority.Render);
+
+        await ShowSplashStep("Highlights");
+        await FillHighlightHistoryAsync();
+        RefreshNotes();
+        if (_currentTab == "highlights")
+            ScrollListToEnd(HighlightFeedList);
+    }
+
+    private readonly record struct RestoredLooks(List<ChatMessage> Ready, DateTime? Stamp, List<(ChatPiece Piece, string Emoji)> Emoji);
+
+    private void ArmRestoreLook(int count)
+    {
+        _lookMe = MeName();
+        _lookAlso = AlsoKnown().ToList();
+        _lookChannel = HighlightChannelName();
+        _lookRules = new List<HighlightRule>(ActiveHighlights());
+        _nameLookback = new List<ChatMessage>(count);
+        _emojiAfterLook = new List<(ChatPiece Piece, string Emoji)>();
+        _lookOffUi = true;
+    }
+
+    private void DisarmRestoreLook()
+    {
+        _lookOffUi = false;
+        _lookRules = null;
+        _nameLookback = null;
+        _emojiAfterLook = null;
+    }
+
+    private async Task<RestoredLooks> PrepareTodayOffUiAsync(List<ChatMessage> today, int epoch)
+    {
+        var stamp = _stampCursor;
+        var keys = new HashSet<string>(_loggedKeys, StringComparer.Ordinal);
+        var emojiWaiting = new List<(ChatPiece Piece, string Emoji)>();
+        var prepared = new RestoredLooks(new List<ChatMessage>(), stamp, emojiWaiting);
+        ArmRestoreLook(today.Count);
+        try
+        {
+            try
+            {
+                prepared = await Task.Run(() => PrepareRestored(today, stamp, keys, epoch));
+            }
+            catch (Exception ex)
+            {
+                Logger.Log(ex);
+                _lookOffUi = false;
+                _emojiAfterLook = null;
+                _nameLookback = new List<ChatMessage>(today.Count);
+                keys = new HashSet<string>(_loggedKeys, StringComparer.Ordinal);
+                prepared = PrepareRestored(today, _stampCursor, keys, epoch);
+            }
+        }
+        finally
+        {
+            emojiWaiting = _emojiAfterLook ?? emojiWaiting;
+            DisarmRestoreLook();
+        }
+
+        return new RestoredLooks(prepared.Ready, prepared.Stamp, emojiWaiting);
+    }
+
+    private RestoredLooks PrepareRestored(List<ChatMessage> today, DateTime? stamp, HashSet<string> keys, int epoch)
+    {
+        var ready = new List<ChatMessage>(today.Count);
+        foreach (var msg in today)
+        {
+            if (epoch != _logLoad)
+                break;
+            try
+            {
+                LogStamp.Apply(msg, ref stamp);
+                if (!keys.Add(MessageKey(msg)))
+                    continue;
+                ApplyLook(msg);
+                _nameLookback?.Add(msg);
+                ready.Add(msg);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log(ex);
+                // Dispatcher affinity has to rebuild the batch on the UI thread, or those lines would be dropped.
+                if (!Dispatcher.CheckAccess() && ex is InvalidOperationException)
+                    throw;
+            }
+        }
+
+        return new RestoredLooks(ready, stamp, _emojiAfterLook ?? new List<(ChatPiece Piece, string Emoji)>());
     }
 
     private static string MessageKey(ChatMessage msg)
@@ -2075,23 +2224,27 @@ public partial class MainWindow : Window
     private void Bubbles_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu();
-        menu.Items.Add(BubbleItem("Chat bubbles", "ChatBubbles.html"));
-        menu.Items.Add(BubbleItem("Word bubbles", "WordBubbles.html"));
+        menu.Items.Add(BubbleItem("Chat bubbles", "chat"));
+        menu.Items.Add(BubbleItem("Word bubbles", "words"));
         menu.PlacementTarget = (FrameworkElement)sender;
         menu.IsOpen = true;
     }
 
-    private MenuItem BubbleItem(string title, string file)
+    private MenuItem BubbleItem(string title, string tab)
     {
         var item = new MenuItem { Header = title };
-        item.Click += (_, _) => OpenBubble(file);
+        item.Click += (_, _) => OpenBubble(tab);
         return item;
     }
 
     private readonly Dictionary<string, Window> _bubbleWindows = new(StringComparer.OrdinalIgnoreCase);
+    private string _bubbleTab = "chat";
 
-    private async void OpenBubble(string file)
+    private async void OpenBubble(string tab)
     {
+        tab = string.Equals(tab, "words", StringComparison.OrdinalIgnoreCase) ? "words" : "chat";
+        _bubbleTab = tab;
+        const string file = "ChatBubbles.html";
         var path = Path.Combine(AppContext.BaseDirectory, file);
         if (!File.Exists(path))
             path = Path.Combine(AppContext.BaseDirectory, "DevHelper", file);
@@ -2100,9 +2253,16 @@ public partial class MainWindow : Window
             StatusText.Text = file + " was not found next to BluberryJam.";
             return;
         }
+        var title = tab == "words" ? "Word bubbles" : "Chat bubbles";
         if (_bubbleWindows.TryGetValue(file, out var existing))
         {
+            existing.Title = title;
             existing.Activate();
+            if (existing.Content is Microsoft.Web.WebView2.Wpf.WebView2 open && open.CoreWebView2 != null)
+            {
+                var switchTab = System.Text.Json.JsonSerializer.Serialize(tab);
+                _ = open.CoreWebView2.ExecuteScriptAsync("if (window.showBubbleTab) showBubbleTab(" + switchTab + ");");
+            }
             return;
         }
         var lines = Messages
@@ -2111,7 +2271,7 @@ public partial class MainWindow : Window
             .ToList();
         var window = new Window
         {
-            Title = file.StartsWith("Word") ? "Word bubbles" : "Chat bubbles",
+            Title = title,
             Width = 900,
             Height = 700,
             MinWidth = 480,
@@ -2130,10 +2290,13 @@ public partial class MainWindow : Window
         {
             view.CoreWebView2.NavigationCompleted -= OnDone;
             var payload = System.Text.Json.JsonSerializer.Serialize(string.Join("\n", lines));
-            _ = view.CoreWebView2.ExecuteScriptAsync("document.getElementById('log').value = " + payload + "; if (window.rebuild) rebuild();");
+            var openTab = System.Text.Json.JsonSerializer.Serialize(_bubbleTab);
+            _ = view.CoreWebView2.ExecuteScriptAsync(
+                "document.getElementById('log').value = " + payload
+                + "; if (window.showBubbleTab) showBubbleTab(" + openTab + ", false); if (window.rebuild) rebuild();");
         }
         view.CoreWebView2.NavigationCompleted += OnDone;
-        view.CoreWebView2.Navigate(new Uri(path).AbsoluteUri);
+        view.CoreWebView2.Navigate(new Uri(path).AbsoluteUri + "#" + tab);
         StatusText.Text = lines.Count + " lines packed.";
     }
 
@@ -2732,6 +2895,7 @@ public partial class MainWindow : Window
         text = reviewed;
         if (AppPaths.Demo)
         {
+            _ownRevealLive = false;
             SayDemo("twitch", text);
             DuoTwitchBox.Clear();
             FollowAfterSend();
@@ -2740,6 +2904,8 @@ public partial class MainWindow : Window
         BluberryJamSend.IsEnabled = false;
         try
         {
+            if (_irc?.Online != true)
+                _ownRevealLive = false;
             var problem = _irc?.Online == true
                 ? await SayIrc(text)
                 : await EventSubClient.SendChatAsync(
@@ -3978,15 +4144,29 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     private int UnseenHighlightTotal()
     {
         var count = _gifts.Count(item => !item.Replied);
-        foreach (var list in _unseenHighlights.Values)
-            count += list.Count;
+        foreach (var mode in _unseenHighlights.Keys)
+            count += UnreadHighlightCount(mode);
         count += _timers.Count;
+        return count;
+    }
+
+    private int UnreadHighlightCount(string mode)
+    {
+        if (!_unseenHighlights.TryGetValue(mode, out var list))
+            return 0;
+        var count = 0;
+        foreach (var msg in list)
+        {
+            if (!_ackedHighlightKeys.Contains(MessageKey(msg)))
+                count++;
+        }
+
         return count;
     }
 
     private int HighlightModeCount(string mode)
     {
-        var rows = _unseenHighlights.TryGetValue(mode, out var list) ? list.Count : 0;
+        var rows = UnreadHighlightCount(mode);
         if (mode == "gifts")
             return rows + _gifts.Count(item => !item.Replied);
         return rows;
@@ -4008,7 +4188,12 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     private void PaintHighlightModes()
     {
         PaintHighlightMode(HighlightModeHighlights, "highlights", "Highlights");
-        PaintHighlightMode(HighlightModeChannel, "channel", "Channel");
+        var founder = FounderTabLabel();
+        PaintHighlightMode(HighlightModeChannel, "channel", founder);
+        var founderWho = FounderFeedName();
+        HighlightModeChannel.ToolTip = founderWho.Length == 0
+            ? "Messages from the channel founder."
+            : $"Messages from {founderWho}.";
         PaintHighlightMode(HighlightModeMe, "me", "Me");
         PaintHighlightMode(HighlightModeSystem, "system", "System");
         PaintHighlightMode(HighlightModeStreamElements, "streamelements", "StreamElements");
@@ -4060,6 +4245,31 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         if (_currentTab == "highlights")
             HighlightFeedStatus.Text = HighlightFeedText();
         NoteHighlightArrival();
+    }
+
+    private void AckHighlight(ChatMessage msg)
+    {
+        if (msg.Jumped)
+        {
+            msg.Jumped = false;
+            if (ReferenceEquals(_jumped, msg))
+                _jumped = null;
+        }
+
+        var key = MessageKey(msg);
+        var fresh = _ackedHighlightKeys.Add(key);
+        var left = UnreadHighlightCount(_highlightFeed);
+        if (_highlightFeed == "gifts")
+            left += _gifts.Count(item => !item.Replied);
+        if (fresh)
+            NoteHighlightArrival();
+        if (_currentTab == "highlights")
+            HighlightFeedStatus.Text = HighlightFeedText();
+        StatusText.Text = left == 0
+            ? "That line is read."
+            : left == 1
+                ? "That line is read. 1 still waiting."
+                : $"That line is read. {left} still waiting.";
     }
 
 
@@ -4412,7 +4622,8 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             return;
         _titleChime = status;
         _titleChimeAt = DateTime.Now;
-        Highlights.PlayChord(new[] { "So", "High Do" });
+        if (_streamTitleSounds)
+            Highlights.PlayChord(new[] { "So", "High Do" });
     }
 
     private static bool TwitchChannelHome(string source, out string channel)
@@ -4649,6 +4860,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         ChannelBox.Text = channel;
         EmoteCatalog.SetChannel(channel);
         PinForgetOwners();
+        RefreshHighlightedViews();
         StatusText.Text = $"Saved Twitch channel {channel}.";
     }
 
@@ -4664,6 +4876,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         Remember(YouTubeVideos, page);
         YouTubeEntry.Text = "";
         PinForgetOwners();
+        RefreshHighlightedViews();
         StatusText.Text = "Saved the YouTube streaming channel.";
     }
 
@@ -4720,6 +4933,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         YouTubeVideos.Remove(video);
         SaveFavoriteLists();
         PinForgetOwners();
+        RefreshHighlightedViews();
         StatusText.Text = $"Removed the YouTube channel {video.Name}.";
     }
 
@@ -5051,6 +5265,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             ? $"{Messages.Count} messages, {_held.Count} waiting"
             : $"{Messages.Count} messages";
         FlushBooks();
+        NoteScratchStats();
     }
 
     private static void FlushBooks()
@@ -5092,7 +5307,6 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         else
         {
             Messages.Add(msg);
-            TrimLiveMessages();
             if (_duoYouTubeChat
                 && msg.Platform.Equals("youtube", StringComparison.OrdinalIgnoreCase)
                 && (_currentTab == "youtube-chat" || _floats.ContainsKey("youtube-chat")))
@@ -5128,6 +5342,8 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             return;
         }
 
+        NoteScratchStats();
+
         if (holding)
         {
             UpdateLatestText();
@@ -5149,16 +5365,30 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     }
 
     private readonly Dictionary<Color, SolidColorBrush> _frozenBrushes = new();
+    private readonly object _brushGate = new();
+    // Snapshots taken on the UI thread so today's log can build pieces off the dispatcher.
+    private bool _lookOffUi;
+    private string _lookMe = "";
+    private List<string> _lookAlso = new();
+    private string _lookChannel = "";
+    private List<HighlightRule>? _lookRules;
+    private List<ChatMessage>? _nameLookback;
+    private List<(ChatPiece Piece, string Emoji)>? _emojiAfterLook;
+
+    private bool LookOffDispatcher => _lookOffUi && !Dispatcher.CheckAccess();
 
     private SolidColorBrush Freeze(Color color)
     {
-        if (_frozenBrushes.TryGetValue(color, out var brush))
+        lock (_brushGate)
+        {
+            if (_frozenBrushes.TryGetValue(color, out var brush))
+                return brush;
+            brush = new SolidColorBrush(color);
+            if (brush.CanFreeze)
+                brush.Freeze();
+            _frozenBrushes[color] = brush;
             return brush;
-        brush = new SolidColorBrush(color);
-        if (brush.CanFreeze)
-            brush.Freeze();
-        _frozenBrushes[color] = brush;
-        return brush;
+        }
     }
 
     private void ApplyLook(ChatMessage msg)
@@ -5166,6 +5396,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         ReadBits(msg);
         PaintMessageChrome(msg);
         FinishMessageLook(msg);
+        RememberOwnReply(msg, restyle: _speechHold == 0);
     }
 
     private void PaintMessageChrome(ChatMessage msg)
@@ -5444,23 +5675,62 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
         msg.TimeBrush = timeBrush;
         msg.TimeSize = timeSize;
-        if (msg.ForgetCue == ForgetPerson.Green)
-        {
-            var pastName = false;
-            foreach (var piece in pieces)
-            {
-                if (!pastName)
-                {
-                    if (piece.ShowName == Visibility.Visible)
-                        pastName = true;
-                    continue;
-                }
-
-                if (piece.ShowText == Visibility.Visible || piece.ShowHighlight == Visibility.Visible)
-                    piece.FontStyle = FontStyles.Italic;
-            }
-        }
+        StyleSpeechPieces(msg, pieces);
         return pieces;
+    }
+
+    private void StyleSpeechPieces(ChatMessage msg, IList<ChatPiece> pieces)
+    {
+        var italic = SpeechItalic(msg);
+        var under = SpeechUnderline(msg);
+        msg.ReplyCue = under;
+        var pastName = false;
+        foreach (var piece in pieces)
+        {
+            if (!pastName)
+            {
+                if (piece.ShowName == Visibility.Visible)
+                    pastName = true;
+                continue;
+            }
+
+            if (piece.ShowText != Visibility.Visible && piece.ShowHighlight != Visibility.Visible && piece.ShowLink != Visibility.Visible)
+                continue;
+            piece.FontStyle = italic ? FontStyles.Italic : FontStyles.Normal;
+            piece.Underline = under;
+        }
+    }
+
+    private static bool SpeechItalic(ChatMessage msg)
+    {
+        return msg.ForgetCue is ForgetPerson.Green or ForgetPerson.Pink or ForgetPerson.Grey;
+    }
+
+    private bool SpeechUnderline(ChatMessage msg)
+    {
+        if (LookOffDispatcher || msg.CueDismissed || msg.IsChannelButton)
+            return false;
+        var name = (msg.User ?? "").Trim();
+        if (name.Length == 0 || IsOwnSpeaker(msg))
+            return false;
+        if (!LogStamp.TryRead(msg.Time, out var at))
+            return false;
+        if (at < _windowStart)
+            return false;
+        var hello = MatchesRoomWord(msg, ForgetHelloWords?.Text);
+        var bye = MatchesRoomWord(msg, ForgetGoodbyeWords?.Text);
+        if (!hello && !bye)
+            return false;
+        var helloDone = !hello || at <= _ownHelloAt;
+        var byeDone = !bye || at <= _ownGoodbyeAt;
+        return !(helloDone && byeDone);
+    }
+
+    private void RestyleSpeech(ChatMessage msg)
+    {
+        if (msg.Pieces.Count == 0)
+            return;
+        StyleSpeechPieces(msg, msg.Pieces);
     }
 
     private static bool UseNickOutline(ChatMessage msg)
@@ -5505,9 +5775,22 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private string SeenNickColor(string? user)
     {
-        for (var i = Messages.Count - 1; i >= 0; i--)
+        // While today's log is prepared before it is added, earlier lines in that batch stand in for Messages.
+        if (_nameLookback != null && (!_lookOffUi || !Dispatcher.CheckAccess()))
         {
-            var other = Messages[i];
+            var found = NickColorIn(_nameLookback, user);
+            if (found.Length > 0)
+                return found;
+        }
+
+        return NickColorIn(Messages, user);
+    }
+
+    private static string NickColorIn(IReadOnlyList<ChatMessage> rows, string? user)
+    {
+        for (var i = rows.Count - 1; i >= 0; i--)
+        {
+            var other = rows[i];
             if (other.NameColor.Length > 0 && !ChatterNotes.PageInk(other.NameColor)
                 && string.Equals(other.User, user, StringComparison.OrdinalIgnoreCase))
                 return other.NameColor;
@@ -5521,12 +5804,19 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     private (SolidColorBrush Ink, SolidColorBrush Tint) NickBrushes(Color color)
     {
         var key = color.ToString();
-        if (_nickBrushes.TryGetValue(key, out var cached))
-            return cached;
-        var made = (Ink: Freeze(color), Tint: Freeze(Color.FromArgb(0x33, color.R, color.G, color.B)));
-        _nickBrushes[key] = made;
-        return made;
+        lock (_brushGate)
+        {
+            if (_nickBrushes.TryGetValue(key, out var cached))
+                return cached;
+            var made = (Ink: Freeze(color), Tint: Freeze(Color.FromArgb(0x33, color.R, color.G, color.B)));
+            _nickBrushes[key] = made;
+            return made;
+        }
     }
+
+    // Per thread, so a background restore and a live line can build pieces at the same time.
+    [ThreadStatic]
+    private static List<string>? _liveNotes;
 
     private void FinishMessageLook(ChatMessage msg)
     {
@@ -5748,8 +6038,6 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     private string _categoryRuleExtra = "";
     private List<HighlightRule> _meCategoryRules = new();
     private List<HighlightRule> _wordCategoryRules = new();
-    private List<HighlightRule> _channelCategoryRules = new();
-    private List<string>? _liveNotes;
 
     private void TouchHighlightRules()
     {
@@ -5758,7 +6046,10 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private List<HighlightRule> ActiveHighlights()
     {
-        var extra = (_highlightChannel ? HighlightChannelName() : "") + "\n" + MeName() + "\n" + (AlsoKnownBox?.Text ?? "");
+        if (LookOffDispatcher && _lookRules != null)
+            return _lookRules;
+
+        var extra = MeName() + "\n" + (AlsoKnownBox?.Text ?? "");
         if (_cachedHighlightVersion == _highlightRuleVersion && extra == _cachedHighlightExtra)
             return _cachedHighlights;
 
@@ -5769,13 +6060,6 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         {
             if (!string.IsNullOrWhiteSpace(entry.Word))
                 rules.Add(new HighlightRule(entry.Word.Trim(), Highlights.Canonical(entry.Color), Highlights.NoteForColor(entry.Color)));
-        }
-
-        if (_highlightChannel)
-        {
-            var channel = HighlightChannelName();
-            if (channel.Length > 0 && !rules.Any(rule => rule.Word.Equals(channel, StringComparison.OrdinalIgnoreCase)))
-                rules.Add(new HighlightRule(channel, "Green", Highlights.NoteForColor("Green")));
         }
 
         var me = MeName();
@@ -5793,14 +6077,56 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private string HighlightChannelName()
     {
+        if (LookOffDispatcher)
+            return _lookChannel;
+
         var channel = ChannelBox == null ? "" : ChannelBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(channel))
             channel = DefaultName(TwitchChannels);
         return (channel ?? "").Trim();
     }
 
+    private static string BareFounderNick(string? raw) => (raw ?? "").Trim().TrimStart('@', '#');
+
+    private static bool SameFounder(string? left, string? right)
+    {
+        var a = BareFounderNick(left);
+        var b = BareFounderNick(right);
+        return a.Length > 0 && a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string TwitchFounderNick() => BareFounderNick(HighlightChannelName());
+
+    private string YouTubeFounderNick() => YouTubeOwnerNick();
+
+    private string FounderTabLabel()
+    {
+        var twitch = TwitchFounderNick();
+        if (twitch.Length > 0)
+            return twitch;
+        var youtube = YouTubeFounderNick();
+        return youtube.Length > 0 ? youtube : "Channel";
+    }
+
+    private string FounderFeedName()
+    {
+        var twitch = TwitchFounderNick();
+        var youtube = YouTubeFounderNick();
+        if (twitch.Length == 0)
+            return youtube;
+        if (youtube.Length == 0 || SameFounder(twitch, youtube))
+            return twitch;
+        return twitch + " and " + youtube;
+    }
+
+    private static bool AuthoredByFounder(ChatMessage msg, string founder) =>
+        SameFounder(msg.Login, founder) || SameFounder(msg.User, founder);
+
     private IEnumerable<string> AlsoKnown()
     {
+        if (LookOffDispatcher)
+            return _lookAlso;
+
         return (AlsoKnownBox?.Text ?? "")
             .Split(new[] { ',', ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(name => name.Trim().TrimStart('@'))
@@ -5855,6 +6181,8 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private string MeName()
     {
+        if (LookOffDispatcher)
+            return _lookMe;
         return ForgetMeBox == null ? "" : ForgetMeBox.Text.Trim().TrimStart('@');
     }
 
@@ -5867,7 +6195,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private void EnsureCategoryRules()
     {
-        var extra = HighlightChannelName() + "\n" + MeName();
+        var extra = MeName();
         if (_categoryRuleVersion == _highlightRuleVersion && extra == _categoryRuleExtra)
             return;
 
@@ -5881,10 +6209,6 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Word) && !IsMeNameWord(entry.Word))
             .Select(entry => new HighlightRule(entry.Word.Trim(), Highlights.Canonical(entry.Color), Highlights.NoteForColor(entry.Color)))
             .ToList();
-        var channel = HighlightChannelName();
-        _channelCategoryRules = channel.Length == 0
-            ? new List<HighlightRule>()
-            : new List<HighlightRule> { new(channel, "Green", Highlights.NoteForColor("Green")) };
     }
 
     private bool MatchesMe(ChatMessage msg)
@@ -5908,8 +6232,18 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private bool MatchesChannel(ChatMessage msg)
     {
-        EnsureCategoryRules();
-        return IsHighlightLine(msg, _channelCategoryRules);
+        if (msg.IsSystemNotice || msg.IsStreamElements || msg.IsChannelButton)
+            return false;
+        if (msg.ChannelRole is "irc-join" or "irc-part" or "irc-notice" or "plain")
+            return false;
+        if ((msg.NoticeType ?? "").Length > 0 || (msg.TimerHome ?? "").Length > 0)
+            return false;
+
+        if (msg.Platform.Equals("youtube", StringComparison.OrdinalIgnoreCase))
+            return AuthoredByFounder(msg, YouTubeFounderNick());
+        if (msg.Platform.Equals("twitch", StringComparison.OrdinalIgnoreCase))
+            return AuthoredByFounder(msg, TwitchFounderNick());
+        return false;
     }
 
 
@@ -6135,6 +6469,8 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         // Gift and sub notices are System lines. Gifts/Subs keeps the reply button, not this row.
         if (msg.IsSystemNotice && TrySubGiftActor(msg.Text ?? "", out _))
             return "system";
+        if (MatchesChannel(msg))
+            return "channel";
         if (MatchesMe(msg))
             return "me";
         if (msg.IsSystemNotice)
@@ -6147,8 +6483,6 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             return "partings";
         if (MatchesHighlightWords(msg))
             return "highlights";
-        if (MatchesChannel(msg))
-            return "channel";
         if (msg.Bits > 0)
             return "bits";
         return null;
@@ -6463,6 +6797,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         _highlightFillEpoch++;
         _dismissedHighlightKeys.Clear();
         _dismissedHighlights.Clear();
+        _ackedHighlightKeys.Clear();
         foreach (var cleared in _clearedHighlights.Values)
             cleared.Clear();
         _dismissedGiftKeys.Clear();
@@ -6559,10 +6894,10 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         var count = _unseenHighlights.TryGetValue(_highlightFeed, out var pool) ? pool.Count : 0;
         return _highlightFeed switch
         {
-            "channel" when HighlightChannelName().Length == 0 => "Open a Twitch channel to see its lines.",
+            "channel" when FounderFeedName().Length == 0 => "Open a channel to see the founder's messages.",
             "channel" => count == 0
-                ? $"No lines from or about {HighlightChannelName()} yet."
-                : $"{count} lines from or about {HighlightChannelName()}, oldest first.",
+                ? $"No messages from {FounderFeedName()} yet."
+                : $"{count} messages from {FounderFeedName()}, oldest first.",
             "me" when ForgetMeBox.Text.Trim().Length == 0 => "Enter your name under Me in Setup.",
             "me" => count == 0
                 ? "No lines mention you yet."
@@ -6731,6 +7066,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             {
                 _dismissedHighlights.Remove(msg);
                 _dismissedHighlightKeys.Remove(MessageKey(msg));
+                _ackedHighlightKeys.Remove(MessageKey(msg));
                 if (!pool.Contains(msg))
                     pool.Add(msg);
             }
@@ -6852,9 +7188,18 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         foreach (var person in ChatterNotes.Listed())
         {
             PaintNoteBerry(person);
+            person.RefreshClock();
             _people.Add(person);
         }
         NotesStatus.Text = PeopleStatus();
+    }
+
+    private void RefreshNoteClocks()
+    {
+        if (!NotesOpen())
+            return;
+        foreach (var note in _people)
+            note.RefreshClock();
     }
 
     private bool NoteFilter(object item)
@@ -7114,28 +7459,126 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         StatusText.Text = $"Removed {word}.";
     }
 
-    private void HighlightChannel_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!_saveReady || HighlightChannelToggle.IsChecked is not bool on)
-            return;
-        _highlightChannel = on;
-        TouchHighlightRules();
-        SaveFavoriteLists();
-        RefreshHighlightedViews();
-        StatusText.Text = _highlightChannel
-            ? "The open Twitch channel is highlighted in green."
-            : "Channel highlight is off.";
-    }
-
     private void HighlightSounds_Changed(object sender, RoutedEventArgs e)
     {
         if (!_saveReady || HighlightSoundsToggle.IsChecked is not bool on)
             return;
         _highlightSounds = on;
+        PaintSoundToggles();
         SaveFavoriteLists();
         StatusText.Text = _highlightSounds
             ? "Highlight sounds are on."
             : "Highlight sounds are off.";
+    }
+
+    private void HighlightSoundIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_saveReady)
+            return;
+        HighlightSoundsToggle.IsChecked = !_highlightSounds;
+    }
+
+    private void ForgetSoundIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_saveReady)
+            return;
+        ForgetArrivalToggle.IsChecked = !_forgetArrivalBell;
+    }
+
+    private void TimerSoundIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_saveReady)
+            return;
+        _timerSounds = !_timerSounds;
+        PaintSoundToggles();
+        SaveFavoriteLists();
+        StatusText.Text = _timerSounds ? "Timer chime is on." : "Timer chime is off.";
+    }
+
+    private void IrcMentionSoundIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_saveReady)
+            return;
+        _ircMentionSounds = !_ircMentionSounds;
+        PaintSoundToggles();
+        SaveFavoriteLists();
+        StatusText.Text = _ircMentionSounds ? "IRC mention sound is on." : "IRC mention sound is off.";
+    }
+
+    private void StreamTitleSoundIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_saveReady)
+            return;
+        _streamTitleSounds = !_streamTitleSounds;
+        PaintSoundToggles();
+        SaveFavoriteLists();
+        StatusText.Text = _streamTitleSounds ? "Stream title chime is on." : "Stream title chime is off.";
+    }
+
+    private void PaintSoundToggles()
+    {
+        PaintSoundButton(HighlightSoundBtn, _highlightSounds, "Highlight sounds are on.", "Highlight sounds are off.");
+        PaintSoundButton(ForgetSoundBtn, _forgetArrivalBell, "Arrival bell is on.", "Arrival bell is off.");
+        PaintSoundButton(TimerSoundBtn, _timerSounds, "Timer chime is on.", "Timer chime is off.");
+        PaintSoundButton(IrcMentionSoundBtn, _ircMentionSounds, "IRC mention sound is on.", "IRC mention sound is off.");
+        PaintSoundButton(StreamTitleSoundBtn, _streamTitleSounds, "Stream title chime is on.", "Stream title chime is off.");
+    }
+
+    private static void PaintSoundButton(Button button, bool on, string onTip, string offTip)
+    {
+        button.Content = on ? "\uE767" : "\uE74F";
+        button.ToolTip = on ? onTip : offTip;
+        button.Opacity = on ? 1 : 0.45;
+    }
+
+    private void SoundVolume_DragStarted(object sender, DragStartedEventArgs e) => _volumeDragging = true;
+
+    private void SoundVolume_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        _volumeDragging = false;
+        CommitSoundVolume();
+    }
+
+    private void SoundVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_saveReady)
+            return;
+        var volume = ReadSoundVolume();
+        Highlights.Volume = volume;
+        SoundVolumeReadout.Text = volume.ToString(CultureInfo.InvariantCulture) + "%";
+        if (_volumeDragging)
+            return;
+        if (volume == _soundVolume)
+            return;
+        _soundVolume = volume;
+        SaveFavoriteLists();
+        PreviewSoundVolume();
+    }
+
+    private void CommitSoundVolume()
+    {
+        if (!_saveReady)
+            return;
+        var volume = ReadSoundVolume();
+        Highlights.Volume = volume;
+        SoundVolumeReadout.Text = volume.ToString(CultureInfo.InvariantCulture) + "%";
+        if (volume == _soundVolume)
+            return;
+        _soundVolume = volume;
+        SaveFavoriteLists();
+        PreviewSoundVolume();
+    }
+
+    private int ReadSoundVolume() => (int)Math.Round(Math.Clamp(SoundVolumeSlider.Value, 0, 100));
+
+    private void PreviewSoundVolume()
+    {
+        StatusText.Text = _soundVolume == 0
+            ? "Sound volume is silent."
+            : $"Sound volume is {_soundVolume}%.";
+        if (_soundVolume <= 0)
+            return;
+        Highlights.PlayNotes(new[] { Highlights.NoteForColor(_highlightPick) });
     }
 
     private async void ForgetMeNot_Changed(object sender, RoutedEventArgs e)
@@ -7220,6 +7663,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             return;
 
         _forgetArrivalBell = on;
+        PaintSoundToggles();
         SaveFavoriteLists();
         StatusText.Text = _forgetArrivalBell
             ? "New green names play their own bell note."
@@ -7370,6 +7814,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
         _forgetTwitch.SetGreetingWords(hello, goodbye);
         _forgetYouTube.SetGreetingWords(hello, goodbye);
+        NoteScratchStats();
     }
 
     private void ForgetMe_LostFocus(object sender, RoutedEventArgs e)
@@ -7625,6 +8070,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         FillForgetWindow();
         _openLogDay = DateTime.Today;
         await FillHighlightHistoryAsync();
+        NoteScratchStats();
         var board = ActiveForget();
         StatusText.Text = banner
             ?? (manual
@@ -7722,6 +8168,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             return;
         _forgetHistory = older;
         _forgetHistoryFor = start;
+        NoteScratchStats();
     }
 
     private void RescanForget()
@@ -9612,6 +10059,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         RefreshBerryBrushes();
         ForgetUnique.Text = $"Chatters {board.ChatterCount}/{board.PeakAll}   Hellos {board.Hellos}/{board.PeakHellos}   Goodbyes {board.Goodbyes}/{board.PeakGoodbyes}";
         PaintForgetTab(_currentTab == "forget-me-not" || _floats.ContainsKey("forget-me-not"));
+        NoteBerryChanges();
     }
 
     private void RefreshForgetSpeech()
@@ -9735,6 +10183,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     {
         if (ForgetSpeechCue(msg) != msg.ForgetCue)
             PaintMessageChrome(msg);
+        RestyleSpeech(msg);
     }
 
     private void RememberLastBlue()
@@ -9777,9 +10226,150 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         if (name.Length == 0 || msg.IsChannelButton || ForgetMeNotBoard.IsBot(name))
             return "";
         var state = BoardFor(msg)?.StateOf(name) ?? "";
-        if (state is ForgetPerson.Pink or ForgetPerson.Green)
+        if (state is ForgetPerson.Pink or ForgetPerson.Green or ForgetPerson.Grey)
             return state;
         return "";
+    }
+
+    private bool IsOwnSpeaker(ChatMessage msg)
+    {
+        if (msg.IrcMine)
+            return true;
+        var user = (msg.User ?? "").Trim();
+        if (user.Length == 0)
+            return false;
+        var me = MeName();
+        if (me.Length > 0 && user.Equals(me, StringComparison.OrdinalIgnoreCase))
+            return true;
+        foreach (var name in AlsoKnown())
+        {
+            if (user.Equals(name, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void RememberOwnReply(ChatMessage msg, bool restyle)
+    {
+        if (LookOffDispatcher || !IsOwnSpeaker(msg))
+            return;
+        var board = BoardFor(msg) ?? _forgetTwitch;
+        if (!LogStamp.TryRead(msg.Time, out var at))
+            at = DateTime.Now;
+        var text = msg.Text ?? "";
+        var moved = false;
+        if (board.SaysHello(text) && at > _ownHelloAt)
+        {
+            _ownHelloAt = at;
+            moved = true;
+        }
+
+        if (board.SaysGoodbye(text) && at > _ownGoodbyeAt)
+        {
+            _ownGoodbyeAt = at;
+            moved = true;
+        }
+
+        if (moved && restyle)
+            RestyleReplyCues();
+    }
+
+    private void SweepReplyStyles()
+    {
+        if (LookOffDispatcher)
+            return;
+        _ownHelloAt = DateTime.MinValue;
+        _ownGoodbyeAt = DateTime.MinValue;
+        NoteOwnReplies(Messages);
+        NoteOwnReplies(_ircRows);
+        RestyleReplyCues();
+    }
+
+    private void NoteOwnReplies(IEnumerable<ChatMessage> rows)
+    {
+        foreach (var msg in rows)
+            RememberOwnReply(msg, restyle: false);
+    }
+
+    private void RestyleReplyCues()
+    {
+        void Walk(IEnumerable<ChatMessage> rows)
+        {
+            foreach (var msg in rows)
+                RestyleSpeech(msg);
+        }
+
+        Walk(Messages);
+        Walk(_ircRows);
+        Walk(Copied);
+        Walk(UserLines);
+        Walk(SavedLog);
+    }
+
+    private void NoteBerryChanges()
+    {
+        var now = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Take(ForgetMeNotBoard board, string platform)
+        {
+            void Add(System.Collections.ObjectModel.ObservableCollection<ForgetChip> chips)
+            {
+                foreach (var chip in chips)
+                {
+                    var shown = chip.Person.ShowGold ? ForgetPerson.Gold : chip.Person.State;
+                    now[platform + "\u001f" + chip.Name] = shown;
+                }
+            }
+
+            Add(board.GreenNames);
+            Add(board.BlueNames);
+            Add(board.GreyNames);
+            Add(board.PinkNames);
+        }
+
+        Take(_forgetTwitch, "twitch");
+        Take(_forgetYouTube, "youtube");
+        foreach (var pair in now)
+        {
+            if (_berrySeen.TryGetValue(pair.Key, out var old))
+            {
+                if (old == pair.Value)
+                    continue;
+                _berrySeen[pair.Key] = pair.Value;
+                var split = pair.Key.IndexOf('\u001f');
+                if (split > 0)
+                    DismissReplyFor(pair.Key[..split], pair.Key[(split + 1)..]);
+                continue;
+            }
+
+            _berrySeen[pair.Key] = pair.Value;
+        }
+    }
+
+    private void DismissReplyFor(string platform, string name)
+    {
+        void Walk(IEnumerable<ChatMessage> rows)
+        {
+            foreach (var msg in rows)
+            {
+                if (!name.Equals((msg.User ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var home = msg.Platform ?? "";
+                if (platform.Length > 0 && home.Length > 0
+                    && !home.Equals(platform, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!msg.CueDismissed && (MatchesRoomWord(msg, ForgetHelloWords?.Text) || MatchesRoomWord(msg, ForgetGoodbyeWords?.Text)))
+                    msg.CueDismissed = true;
+                if (ForgetSpeechCue(msg) != msg.ForgetCue)
+                    PaintMessageChrome(msg);
+                RestyleSpeech(msg);
+            }
+        }
+
+        Walk(Messages);
+        Walk(_ircRows);
+        Walk(Copied);
+        Walk(UserLines);
     }
 
     private void RefreshHighlightedViews()
@@ -9841,6 +10431,12 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private void SupplyEmoji(ChatPiece piece, string emoji)
     {
+        if (_emojiAfterLook != null && !Dispatcher.CheckAccess())
+        {
+            _emojiAfterLook.Add((piece, emoji));
+            return;
+        }
+
         if (_emojiPictures.TryGetValue(emoji, out var ready))
         {
             piece.UsePicture(ready);
@@ -10167,15 +10763,25 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
     private void RenumberIrcRows()
     {
-        _ircNumber = 0;
-        foreach (var msg in _ircRows)
+        if (_ircNumbering)
+            return;
+        _ircNumbering = true;
+        try
         {
-            if (msg.TimerHome.Length > 0 || msg.ChannelRole is "irc-join" or "irc-part" || !InSetTime(msg))
+            _ircNumber = 0;
+            foreach (var msg in _ircRows)
             {
-                msg.SetListNumber(0);
-                continue;
+                if (msg.TimerHome.Length > 0 || msg.ChannelRole is "irc-join" or "irc-part" || !InSetTime(msg))
+                {
+                    msg.SetListNumber(0);
+                    continue;
+                }
+                msg.SetListNumber(++_ircNumber);
             }
-            msg.SetListNumber(++_ircNumber);
+        }
+        finally
+        {
+            _ircNumbering = false;
         }
     }
     private void RenumberMessages()
@@ -10243,14 +10849,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
             return TwitchIrcList;
         return ChatList;
     }
-    private void TrimLiveMessages()
-    {
-        if (Messages.Count <= MaxLiveMessages)
-            return;
-        var excess = Messages.Count - MaxLiveMessages;
-        for (var i = 0; i < excess; i++)
-            Messages.RemoveAt(0);
-    }
+
     private void RebuildPools()
     {
         var all = new List<ChatMessage>();
@@ -10486,6 +11085,14 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     {
         void Jump()
         {
+            if (_ownRevealLive && _ownReveal != null && _ircRows.Contains(_ownReveal))
+            {
+                RevealIrcSend(_ownReveal);
+                ScrollListToEnd(ChatList);
+                ClearSendHold();
+                return;
+            }
+
             ScrollListToEnd(ChatList);
             ScrollListToEnd(DuoTwitchList);
             ScrollListToEnd(TwitchIrcList);
@@ -10876,6 +11483,23 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         return Window.GetWindow(source) ?? this;
     }
 
+    private static List<ClockZone> ClockZoneChoices(string? current)
+    {
+        var list = new List<ClockZone> { new() { Id = "", Label = "No Clock" } };
+        var id = (current ?? "").Trim();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "" };
+        foreach (var zone in TimeZoneInfo.GetSystemTimeZones().OrderBy(item => item.BaseUtcOffset).ThenBy(item => item.DisplayName, StringComparer.CurrentCulture))
+        {
+            if (!seen.Add(zone.Id))
+                continue;
+            list.Add(new ClockZone { Id = zone.Id, Label = zone.DisplayName });
+        }
+
+        if (id.Length > 0 && seen.Add(id))
+            list.Insert(1, new ClockZone { Id = id, Label = id });
+        return list;
+    }
+
     private void EditChatterNote(string nick, DependencyObject? source = null)
     {
         nick = nick.Trim().TrimStart('@');
@@ -10959,7 +11583,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         {
             Title = "@" + nick,
             Width = 440,
-            Height = 560,
+            Height = 640,
             Owner = WindowOf(source),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize
@@ -11032,6 +11656,22 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         toggles.Children.Add(friend);
         toggles.Children.Add(nice);
         toggles.Children.Add(naughty);
+        var zoneLabel = new TextBlock { Text = "World clock", Margin = new Thickness(12, 4, 12, 0) };
+        zoneLabel.SetResourceReference(TextBlock.ForegroundProperty, "ThemeText");
+        var zones = ClockZoneChoices(note.TimeZoneId);
+        var zoneBox = new ComboBox
+        {
+            ItemsSource = zones,
+            DisplayMemberPath = "Label",
+            SelectedValuePath = "Id",
+            Margin = new Thickness(12, 2, 12, 4),
+            ToolTip = "Their timezone. No Clock leaves the time off the note card."
+        };
+        zoneBox.SetResourceReference(Control.BackgroundProperty, "ThemeBar");
+        zoneBox.SetResourceReference(Control.ForegroundProperty, "ThemeText");
+        zoneBox.SetResourceReference(Control.BorderBrushProperty, "ThemeBorder");
+        var zoneIndex = zones.FindIndex(zone => zone.Id == (note.TimeZoneId ?? ""));
+        zoneBox.SelectedIndex = zoneIndex >= 0 ? zoneIndex : 0;
         var alsoLabel = new TextBlock { Text = "Also known as", Margin = new Thickness(12, 4, 12, 0) };
         alsoLabel.SetResourceReference(TextBlock.ForegroundProperty, "ThemeText");
         var also = new TextBox
@@ -11070,9 +11710,11 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         top.Children.Add(facts);
         top.Children.Add(badges);
         top.Children.Add(toggles);
+        top.Children.Add(zoneLabel);
+        top.Children.Add(zoneBox);
         top.Children.Add(alsoLabel);
         top.Children.Add(also);
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 340, Content = top };
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 420, Content = top };
         var root = new DockPanel();
         DockPanel.SetDock(scroll, Dock.Top);
         DockPanel.SetDock(buttons, Dock.Bottom);
@@ -11089,7 +11731,8 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         dialog.Content = root;
         save.Click += (_, _) =>
         {
-            var kept = ChatterNotes.Write(note, nick, box.Text.Trim(), friend.IsChecked == true, nice.IsChecked == true, naughty.IsChecked == true, also.Text);
+            var zoneId = zoneBox.SelectedItem is ClockZone choice ? choice.Id : "";
+            var kept = ChatterNotes.Write(note, nick, box.Text.Trim(), friend.IsChecked == true, nice.IsChecked == true, naughty.IsChecked == true, also.Text, zoneId);
             if (kept != null)
                 PaintNoteBerry(kept);
             if (kept == null)
@@ -11556,6 +12199,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
 
         var added = 0;
         _poolQuiet = true;
+        _speechHold++;
         try
         {
             foreach (var msg in today)
@@ -11582,6 +12226,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         }
         finally
         {
+            _speechHold--;
             _poolQuiet = false;
             if (epoch == _logLoad)
             {
@@ -11598,6 +12243,7 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
         foreach (var msg in pending)
             AcceptLive(msg);
         FlushBooks();
+        SweepReplyStyles();
 
         _messagesRemoved = false;
         RebuildFromTimer();
@@ -12681,6 +13327,12 @@ StatusText.Text = $"{FloatTitle(tab)} is back in BluberryJam.";
     }
 }
 
+public sealed class ClockZone
+{
+    public string Id { get; init; } = "";
+    public string Label { get; init; } = "";
+}
+
 public class SupportAlert
 {
     public string Kind { get; set; } = "";
@@ -12751,7 +13403,28 @@ public class ChatPiece : INotifyPropertyChanged
     }
 
     public FontWeight Weight { get; set; } = FontWeights.Normal;
-    public FontStyle FontStyle { get; set; } = FontStyles.Normal;
+    private FontStyle _fontStyle = FontStyles.Normal;
+    public FontStyle FontStyle
+    {
+        get => _fontStyle;
+        set => Set(ref _fontStyle, value, nameof(FontStyle));
+    }
+
+    private bool _underline;
+    public bool Underline
+    {
+        get => _underline;
+        set
+        {
+            if (_underline == value)
+                return;
+            _underline = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Underline)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Decorations)));
+        }
+    }
+
+    public TextDecorationCollection? Decorations => _underline ? TextDecorations.Underline : null;
     public bool Shadow { get; set; }
     public Brush ShadowBrush { get; set; } = Brushes.Black;
 

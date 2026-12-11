@@ -83,6 +83,7 @@ public partial class MainWindow
         {
             RemoveTimerLines(msg => msg.TimerHome == TimerIrc);
             _ircRows.Clear();
+            ClearIrcLocalEcho();
             _ircNumber = 0;
             _ircWaiting = 0;
             ShowIrcLatest();
@@ -202,16 +203,40 @@ public partial class MainWindow
         _irc.Chat += line =>
         {
             var epoch = _ircEpoch;
+            void Show()
+            {
+                if (epoch != _ircEpoch || _appClosing)
+                    return;
+                AddIrcChat(line, live: true);
+                if (line.Kind == IrcChatKind.Notice)
+                    NoteGiftNotice(line);
+            }
+
             try
             {
-                Dispatcher.BeginInvoke(() =>
-                {
-                    if (epoch != _ircEpoch || _appClosing)
-                        return;
-                    AddIrcChat(line, live: true);
-                    if (line.Kind == IrcChatKind.Notice)
-                        NoteGiftNotice(line);
-                });
+                // A send is already on the UI thread. Show that row before the write returns.
+                if (line.Self && Dispatcher.CheckAccess())
+                    Show();
+                else
+                    Dispatcher.BeginInvoke(Show);
+            }
+            catch { /* the window is closing */ }
+        };
+        _irc.ChatRetract += line =>
+        {
+            void Drop()
+            {
+                if (_appClosing)
+                    return;
+                RetractOwnSend(line);
+            }
+
+            try
+            {
+                if (Dispatcher.CheckAccess())
+                    Drop();
+                else
+                    Dispatcher.BeginInvoke(Drop);
             }
             catch { /* the window is closing */ }
         };
@@ -380,15 +405,6 @@ public partial class MainWindow
         }
 
         var follow = IrcLogBox.VerticalOffset + IrcLogBox.ViewportHeight >= IrcLogBox.ExtentHeight - 32;
-        var raw = IrcLogBox.Text ?? "";
-        if (raw.Length > 1_500_000)
-        {
-            var text = raw;
-            var cut = text.Length - 400_000;
-            var nl = text.IndexOf('\n', cut);
-            IrcLogBox.Text = text[(nl < 0 ? cut : nl + 1)..];
-        }
-
         IrcLogBox.AppendText(line);
         if (line.Contains("Log started", StringComparison.Ordinal) && _irc != null && _irc.Channel.Length > 0)
             IrcFileStatus.Text = IrcLog.FileNameFor(_irc.Channel, DateTime.Now);

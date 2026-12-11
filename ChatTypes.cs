@@ -253,17 +253,35 @@ public class ChatMessage : INotifyPropertyChanged
         }
     }
 
+    private bool _jumped;
+    public bool Jumped
+    {
+        get => _jumped;
+        set
+        {
+            if (_jumped == value)
+                return;
+            _jumped = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Jumped)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowBorder)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowEdge)));
+        }
+    }
+
+    public bool CueDismissed { get; set; }
+    public bool ReplyCue { get; set; }
+
     public Brush NickEdge { get; set; } = Brushes.Transparent;
     public bool NickOutline { get; set; }
 
-    public Brush RowBorder => _sharedSource || _picked
+    public Brush RowBorder => _sharedSource || _picked || _jumped
         ? Brushes.Orange
         : NickOutline
             ? NickEdge
             : Accent;
     public Thickness RowEdge => ChannelRole == "plain"
         ? new Thickness(0)
-        : _sharedSource || _picked || IsChannelButton || NickOutline ? new Thickness(2) : new Thickness(3, 0, 0, 0);
+        : _sharedSource || _picked || _jumped || IsChannelButton || NickOutline ? new Thickness(2) : new Thickness(3, 0, 0, 0);
 }
 
 internal static class ForgetCueBrush

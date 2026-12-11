@@ -263,7 +263,8 @@ class EventSubClient(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 runOnWorker {
                     if (mine != generation) return@runOnWorker
-                    failed(Exception(t))
+                    // Twitch closing the socket is a reconnect, not an error to dump.
+                    if (!remoteClosed(t)) failed(Exception(t))
                     dropped()
                 }
             }
@@ -331,32 +332,92 @@ class EventSubClient(
         val chat = JSONObject().put("broadcaster_user_id", broadcasterId).put("user_id", auth.userId)
         val room = JSONObject().put("broadcaster_user_id", broadcasterId)
         val heard = subscribeOne(sessionId, "channel.chat.message", "1", chat)
-        if (!heard) {
+        if (!heard.ok) {
+            failed(Exception("EventSub channel.chat.message failed: ${heard.status} ${heard.body.take(200)}"))
             status("EventSub could not read $channel chat.")
             return
         }
         listening(true)
         var ok = true
-        ok = subscribeOne(sessionId, "channel.update", "2", room) && ok
-        ok = subscribeOne(sessionId, "stream.online", "1", room) && ok
-        ok = subscribeOne(sessionId, "stream.offline", "1", room) && ok
-        ok = subscribeOne(sessionId, "channel.chat.clear", "1", chat) && ok
-        ok = subscribeOne(sessionId, "channel.chat_settings.update", "1", chat) && ok
-        status(if (ok) "EventSub listening to $channel." else "EventSub listening to $channel. Some extras failed.")
+        ok = subscribeOne(sessionId, "channel.update", "2", room).ok && ok
+        ok = subscribeOne(sessionId, "stream.online", "1", room).ok && ok
+        ok = subscribeOne(sessionId, "stream.offline", "1", room).ok && ok
+        ok = subscribeOne(sessionId, "channel.chat.clear", "1", chat).ok && ok
+        ok = subscribeOne(sessionId, "channel.chat_settings.update", "1", chat).ok && ok
+        ok = subscribeOne(sessionId, "channel.chat.notification", "1", chat).ok && ok
+        ok = subscribeOne(sessionId, "channel.chat.message_delete", "1", chat).ok && ok
+        ok = subscribeOne(sessionId, "channel.chat.clear_user_messages", "1", chat).ok && ok
+        val owner = auth.userId.isNotEmpty() && auth.userId == broadcasterId
+        val streamer = subscribeStreamer(sessionId, room, owner)
+        status(when {
+            streamer == "limited" -> "These feeds need the channel owner or a moderator. Chat and gifts keep running."
+            streamer == "on" -> "EventSub listening. Redeems, raids, bits, and the other streamer events are on."
+            streamer == "declined" -> "EventSub listening. Some streamer events were declined."
+            ok -> "EventSub listening to $channel."
+            else -> "EventSub listening to $channel. Some extras failed."
+        })
     }
 
-    private fun subscribeOne(sessionId: String, type: String, version: String, condition: JSONObject): Boolean = try {
+    // Owner-only feeds are attempted. A viewer 403 becomes one notice. It is not logged as a failure, and it is not reported as listening.
+    private fun subscribeStreamer(sessionId: String, room: JSONObject, owner: Boolean): String {
+        var denied = false
+        var declined = false
+        var heard = 0
+        val follow = JSONObject().put("broadcaster_user_id", broadcasterId).put("moderator_user_id", auth.userId)
+        fun take(type: String, version: String, condition: JSONObject) {
+            val reply = subscribeOne(sessionId, type, version, condition)
+            if (reply.ok) {
+                heard++
+                return
+            }
+            if (reply.unknown) return
+            if (reply.status == 403 && reply.body.contains("authorization", ignoreCase = true)) {
+                denied = true
+                if (owner) failed(Exception("EventSub $type failed: ${reply.status} ${reply.body.take(200)}"))
+                return
+            }
+            declined = true
+            failed(Exception("EventSub $type failed: ${reply.status} ${reply.body.take(200)}"))
+        }
+        take("channel.channel_points_custom_reward_redemption.add", "1", room)
+        take("channel.channel_points_automatic_reward_redemption.add", "1", room)
+        take("channel.cheer", "1", room)
+        take("channel.follow", "2", follow)
+        take("channel.poll.begin", "1", room)
+        take("channel.poll.progress", "1", room)
+        take("channel.poll.end", "1", room)
+        take("channel.prediction.begin", "1", room)
+        take("channel.prediction.progress", "1", room)
+        take("channel.prediction.lock", "1", room)
+        take("channel.prediction.end", "1", room)
+        take("channel.hype_train.begin", "2", room)
+        take("channel.hype_train.progress", "2", room)
+        take("channel.hype_train.end", "2", room)
+        return when {
+            denied && !owner -> "limited"
+            denied || declined -> "declined"
+            heard > 0 -> "on"
+            else -> "declined"
+        }
+    }
+
+    private data class SubReply(val ok: Boolean, val status: Int, val body: String, val unknown: Boolean)
+
+    private fun subscribeOne(sessionId: String, type: String, version: String, condition: JSONObject): SubReply = try {
         val body = JSONObject()
             .put("type", type)
             .put("version", version)
             .put("condition", condition)
             .put("transport", JSONObject().put("method", "websocket").put("session_id", sessionId))
         val (code, _, raw) = EventSubAuth.postJson("https://api.twitch.tv/helix/eventsub/subscriptions", auth, body)
-        if (code !in 200..299) failed(Exception("EventSub $type failed: $code ${raw.take(200)}"))
-        code in 200..299
+        val unknown = code !in 200..299 && (
+            raw.contains("unknown", true) || raw.contains("not supported", true) ||
+                raw.contains("unrecognized", true) || raw.contains("invalid version", true)
+            )
+        SubReply(code in 200..299, code, raw, unknown)
     } catch (ex: Exception) {
         failed(ex)
-        false
+        SubReply(false, 0, ex.message.orEmpty(), false)
     }
 
     private fun chat(event: JSONObject) {
@@ -384,6 +445,7 @@ class EventSubClient(
             }
         }
         if (bits > 0) parts.put(JSONObject().put("Type", "text").put("Content", " ($bits bits)"))
+        val row = JSONObject()
         val badgeList = JSONArray()
         event.optJSONArray("badges")?.let { list ->
             for (i in 0 until list.length()) {
@@ -393,8 +455,7 @@ class EventSubClient(
                 badgeList.put(JSONObject().put("Src", pic.first).put("Alt", pic.second.ifEmpty { set }))
             }
         }
-        line(JSONObject()
-            .put("Platform", "twitch")
+        row.put("Platform", "twitch")
             .put("Source", "eventsub")
             .put("User", chatter)
             .put("Text", shown)
@@ -403,10 +464,16 @@ class EventSubClient(
             .put("ReplyText", reply?.optString("parent_message_body").orEmpty())
             .put("NameColor", event.optString("color"))
             .put("Badges", badgeList)
-            .put("Parts", parts))
+            .put("Parts", parts)
+        if (bits > 0) row.put("Feed", "bits").put("Bits", bits)
+        line(row)
     }
 
     private fun note(type: String, event: JSONObject) {
+        if (streamerLine(type, event)) return
+        val notice = if (type == "channel.chat.notification") readNotification(event) else null
+        var user = "System"
+        var feed = "system"
         val text = when (type) {
             "channel.update" -> {
                 val title = event.optString("title")
@@ -420,7 +487,22 @@ class EventSubClient(
             }
             "stream.online" -> "Stream is live."
             "stream.offline" -> "Stream is offline."
-            "channel.chat.clear" -> "Chat was cleared."
+            "channel.chat.clear" -> {
+                feed = "moderation"
+                "Chat was cleared."
+            }
+            "channel.chat.message_delete" -> {
+                feed = "moderation"
+                val who = event.optString("target_user_name")
+                if (who.isNotEmpty()) user = who
+                "A message was removed."
+            }
+            "channel.chat.clear_user_messages" -> {
+                feed = "moderation"
+                val who = event.optString("target_user_name")
+                if (who.isNotEmpty()) user = who
+                if (who.isNotEmpty()) "Messages cleared." else "A user's messages were cleared."
+            }
             "channel.chat_settings.update" -> {
                 val bits = buildList {
                     if (event.optBoolean("slow_mode")) add("slow mode")
@@ -430,16 +512,228 @@ class EventSubClient(
                 }
                 if (bits.isEmpty()) "Chat settings changed." else "Chat settings: " + bits.joinToString(", ") + "."
             }
+            "channel.chat.notification" -> {
+                feed = notice?.feed ?: "system"
+                if (notice != null && notice.named && notice.who.isNotEmpty()) user = notice.who
+                notice?.text.orEmpty()
+            }
             else -> ""
         }
         if (text.isEmpty()) return
-        line(JSONObject()
+        postEvent(user, text, feed, notice?.total ?: 0)
+    }
+
+    private fun streamerLine(type: String, event: JSONObject): Boolean {
+        when (type) {
+            "channel.channel_points_custom_reward_redemption.add" -> postRedeem(event, false)
+            "channel.channel_points_automatic_reward_redemption.add" -> postRedeem(event, true)
+            "channel.cheer" -> postCheer(event)
+            "channel.follow" -> postFollow(event)
+            "channel.poll.begin" -> postPoll(event, "Started")
+            "channel.poll.progress" -> postPoll(event, "Updated")
+            "channel.poll.end" -> postPoll(event, "Ended")
+            "channel.prediction.begin" -> postPrediction(event, "Started")
+            "channel.prediction.progress" -> postPrediction(event, "Updated")
+            "channel.prediction.lock" -> postPrediction(event, "Locked")
+            "channel.prediction.end" -> postPrediction(event, "Ended")
+            "channel.hype_train.begin" -> postHype(event, "Started")
+            "channel.hype_train.progress" -> postHype(event, "Updated")
+            "channel.hype_train.end" -> postHype(event, "Ended")
+            else -> return false
+        }
+        return true
+    }
+
+    private fun postRedeem(event: JSONObject, automatic: Boolean) {
+        var user = event.optString("user_name").ifEmpty { event.optString("user_login") }
+        val reward = event.optJSONObject("reward")
+        var title = reward?.optString("title").orEmpty()
+        if (title.isEmpty()) title = rewardName(reward?.optString("type").orEmpty())
+        val cost = reward?.optInt("cost", 0) ?: 0
+        if (title.isEmpty()) title = if (automatic) "Automatic reward" else "Reward"
+        var input = event.optString("user_input").trim()
+        if (input.isEmpty()) input = event.optJSONObject("message")?.optString("text").orEmpty().trim()
+        var text = "$title · ${grouped(cost)} points"
+        if (input.isNotEmpty()) text += " · $input"
+        if (user.isEmpty()) user = "System"
+        postEvent(user, text, "redeems", 0)
+    }
+
+    private fun postCheer(event: JSONObject) {
+        val anon = event.optBoolean("is_anonymous")
+        var user = if (anon) "Anonymous" else event.optString("user_name").ifEmpty { event.optString("user_login") }
+        if (user.isEmpty()) user = "Anonymous"
+        val bits = event.optInt("bits", 0)
+        val message = event.optString("message").trim()
+        var text = "${grouped(bits)} bits."
+        if (message.isNotEmpty()) text += " $message"
+        postEvent(user, text, "bits", bits)
+    }
+
+    private fun postFollow(event: JSONObject) {
+        val user = event.optString("user_name").ifEmpty { event.optString("user_login") }
+        if (user.isEmpty()) return
+        postEvent(user, "Followed.", "follows", 0)
+    }
+
+    private fun postPoll(event: JSONObject, status: String) {
+        val title = event.optString("title").ifEmpty { "Poll" }
+        var text = "$status."
+        val lead = leadingChoice(event)
+        if (lead.isNotEmpty()) text += " $lead."
+        postEvent(title, text, "polls", 0)
+    }
+
+    private fun postPrediction(event: JSONObject, status: String) {
+        val title = event.optString("title").ifEmpty { "Prediction" }
+        var text = "$status."
+        if (status == "Ended") {
+            val winner = winningOutcome(event)
+            if (winner.isNotEmpty()) text = "Ended. Winner: $winner."
+        }
+        postEvent(title, text, "predictions", 0)
+    }
+
+    private fun postHype(event: JSONObject, status: String) {
+        val level = event.optInt("level", 0)
+        var text = "$status."
+        if (level > 0) text += " Level $level."
+        val progress = event.optInt("progress", 0)
+        val goal = event.optInt("goal", 0)
+        if (progress > 0 || goal > 0) text += " ${grouped(progress)} of ${grouped(goal)}."
+        else if (status == "Ended") {
+            val total = event.optInt("total", 0)
+            if (total > 0) text += " ${grouped(total)}."
+        }
+        postEvent("Hype Train", text, "hypetrain", 0)
+    }
+
+    private fun postEvent(user: String, text: String, feed: String, bits: Int) {
+        val row = JSONObject()
             .put("Platform", "twitch")
             .put("Source", "eventsub")
-            .put("User", "System")
+            .put("User", user)
             .put("Text", text)
             .put("Time", YouTubeLive.stamp(Date()))
-            .put("Parts", JSONArray().put(JSONObject().put("Type", "text").put("Content", text))))
+            .put("Feed", feed)
+            .put("Parts", JSONArray().put(JSONObject().put("Type", "text").put("Content", text)))
+        if (bits > 0) row.put("Bits", bits)
+        line(row)
+    }
+
+    private data class NoticeFacts(val text: String, val feed: String, val who: String, val total: Int, val named: Boolean)
+
+    private fun readNotification(event: JSONObject): NoticeFacts {
+        val kind = event.optString("notice_type")
+        var who = event.optString("chatter_user_name")
+        var text = event.optJSONObject("message")?.optString("text").orEmpty()
+        var total = 0
+        var viewers = 0
+        var badgeBits = 0
+        if (kind == "raid" || kind == "shared_chat_raid") {
+            val raid = event.optJSONObject(if (kind == "shared_chat_raid") "shared_chat_raid" else "raid")
+            viewers = raid?.optInt("viewer_count", 0) ?: 0
+            val named = raid?.optString("user_name").orEmpty()
+            if (named.isNotEmpty()) who = named
+        }
+        if (kind == "bits_badge_tier" || kind == "shared_chat_bits_badge_tier") {
+            val field = if (kind == "shared_chat_bits_badge_tier") "shared_chat_bits_badge_tier" else "bits_badge_tier"
+            badgeBits = event.optJSONObject(field)?.optInt("tier", 0) ?: 0
+        }
+        if (kind == "community_sub_gift" || kind == "shared_chat_community_sub_gift") {
+            val field = if (kind == "community_sub_gift") "community_sub_gift" else "shared_chat_community_sub_gift"
+            val gift = event.optJSONObject(field)
+            val nSubs = gift?.optInt("total", 0) ?: 0
+            if (nSubs > 0) total = nSubs
+        }
+        var line = when (kind) {
+            "sub", "shared_chat_sub" -> if (who.isNotEmpty()) "$who subscribed." else "A new subscriber."
+            "resub", "shared_chat_resub" -> if (who.isNotEmpty()) "$who resubscribed." else "A resubscriber."
+            "sub_gift", "shared_chat_sub_gift" -> if (who.isNotEmpty()) "$who gifted a sub." else "A gift sub."
+            "community_sub_gift", "shared_chat_community_sub_gift" -> communityGift(who, total)
+            "gift_paid_upgrade", "shared_chat_gift_paid_upgrade" -> if (who.isNotEmpty()) "$who continued a gifted sub." else "A gifted sub continued."
+            "raid", "shared_chat_raid" -> if (viewers > 0) "${grouped(viewers)} viewers." else "Raiding."
+            else -> if (who.isNotEmpty()) "$who — ${kind.ifEmpty { "notice" }}" else ""
+        }
+        if (kind == "announcement" || kind == "shared_chat_announcement") {
+            if (text.isEmpty()) text = event.optString("system_message").trim()
+            line = text.ifEmpty { "Announcement." }
+            text = ""
+        } else if (kind == "bits_badge_tier" || kind == "shared_chat_bits_badge_tier") {
+            line = if (badgeBits > 0) "${grouped(badgeBits)} bit badge." else "Bits badge."
+            if (text.isNotEmpty()) line += " $text"
+            text = ""
+        }
+        if (text.isNotEmpty() && line.isNotEmpty()) line += " $text"
+        else if (line.isEmpty()) line = text
+        val feed = when (kind) {
+            "raid", "shared_chat_raid" -> "raids"
+            "announcement", "shared_chat_announcement" -> "announcements"
+            "bits_badge_tier", "shared_chat_bits_badge_tier" -> "bits"
+            else -> "system"
+        }
+        val named = kind == "announcement" || kind == "shared_chat_announcement" ||
+            kind == "raid" || kind == "shared_chat_raid" ||
+            kind == "bits_badge_tier" || kind == "shared_chat_bits_badge_tier"
+        return NoticeFacts(line, feed, who, total, named)
+    }
+
+    private fun communityGift(who: String, total: Int): String {
+        val gift = if (total > 0) "gifted $total ${if (total == 1) "sub." else "subs."}" else "gifted subs."
+        if (who.isNotEmpty()) return "$who $gift"
+        return if (total > 0) "A community gift. $total ${if (total == 1) "sub." else "subs."}" else "A community gift."
+    }
+
+    private fun leadingChoice(event: JSONObject): String {
+        val choices = event.optJSONArray("choices") ?: return ""
+        var best = ""
+        var votes = -1
+        for (i in 0 until choices.length()) {
+            val choice = choices.optJSONObject(i) ?: continue
+            val count = choice.optInt("votes", choice.optInt("channel_points", 0))
+            if (count > votes) {
+                votes = count
+                best = choice.optString("title")
+            }
+        }
+        return best
+    }
+
+    private fun winningOutcome(event: JSONObject): String {
+        val id = event.optString("winning_outcome_id")
+        val outcomes = event.optJSONArray("outcomes") ?: return ""
+        for (i in 0 until outcomes.length()) {
+            val outcome = outcomes.optJSONObject(i) ?: continue
+            if (id.isNotEmpty() && outcome.optString("id") == id) return outcome.optString("title")
+        }
+        return ""
+    }
+
+    private fun rewardName(type: String): String = when (type) {
+        "send_highlighted_message" -> "Highlighted message"
+        "single_message_bypass_sub_mode" -> "Sub-only bypass"
+        "random_sub_emote_unlock" -> "Random sub emote"
+        "chosen_sub_emote_unlock" -> "Chosen sub emote"
+        "chosen_modified_sub_emote_unlock" -> "Modified sub emote"
+        "message_effect" -> "Message effect"
+        "gigantify_an_emote" -> "Gigantify an emote"
+        "celebration" -> "Celebration"
+        "" -> ""
+        else -> type.replace('_', ' ')
+    }
+
+    private fun grouped(n: Int): String = String.format(java.util.Locale.US, "%,d", n)
+
+    private fun remoteClosed(error: Throwable): Boolean {
+        var cur: Throwable? = error
+        while (cur != null) {
+            if (cur is java.io.IOException) return true
+            val msg = cur.message.orEmpty()
+            if (msg.contains("closed the WebSocket", true) || msg.contains("forcibly closed", true) || msg.contains("Socket closed", true))
+                return true
+            cur = cur.cause
+        }
+        return false
     }
 
     private fun loadBadges() {

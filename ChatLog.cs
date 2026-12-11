@@ -319,6 +319,10 @@ public static class ChatLog
                     continue;
                 messages.Add(msg);
             }
+            catch (JsonException)
+            {
+                // A cut-off or invalid line stays out of the day. Keep reading.
+            }
             catch (Exception ex)
             {
                 Logger.Log(ex);

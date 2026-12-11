@@ -535,14 +535,29 @@ public sealed class ForgetMeNotBoard
         return true;
     }
 
+    public bool SaysHello(string? text) => HasGreetingWord(text, _helloWords);
+
+    public bool SaysGoodbye(string? text) => HasGreetingWord(text, _goodbyeWords);
+
+    // Same whole-word split the board uses for hellos and goodbyes. The lists are case-insensitive.
+    private static bool HasGreetingWord(string? text, HashSet<string> words)
+    {
+        if (words.Count == 0 || string.IsNullOrEmpty(text))
+            return false;
+        foreach (var word in Regex.Split(text, "[^A-Za-z0-9_]+"))
+        {
+            if (word.Length > 0 && words.Contains(word))
+                return true;
+        }
+
+        return false;
+    }
+
     private string GreetingKind(string text)
     {
-        var words = Regex.Split(text ?? "", "[^A-Za-z0-9_]+")
-            .Where(word => word.Length > 0)
-            .ToList();
-        if (words.Any(_goodbyeWords.Contains))
+        if (SaysGoodbye(text))
             return "goodbye";
-        if (words.Any(_helloWords.Contains))
+        if (SaysHello(text))
             return "hello";
         return "";
     }
@@ -769,7 +784,7 @@ public sealed class ForgetMeNotBoard
 
     public string BuildHello(string prefix)
     {
-        return JoinLimited(prefix, Waiting(), "blu9Hii", 500);
+        return JoinLimited(prefix, ExceptOwner(Waiting()), "blu9Hii", 500);
     }
 
     public string BuildGoodbye(string prefix)
@@ -777,7 +792,18 @@ public sealed class ForgetMeNotBoard
         var greeted = new List<ForgetPerson>();
         foreach (var chip in BlueNames)
             greeted.Add(chip.Person);
-        return JoinLimited(prefix, greeted, "blu9Byee", 500);
+        return JoinLimited(prefix, ExceptOwner(greeted), "blu9Byee", 500);
+    }
+
+    // Hellos and goodbyes skip the pinned channel owner. That nick stays on the Greeted board.
+    private IEnumerable<ForgetPerson> ExceptOwner(IEnumerable<ForgetPerson> people)
+    {
+        foreach (var person in people)
+        {
+            if (IsPinnedName(person.Name))
+                continue;
+            yield return person;
+        }
     }
 
     private IEnumerable<ForgetPerson> Waiting()

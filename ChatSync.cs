@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -7,6 +8,7 @@ namespace BluberryJam;
 public partial class MainWindow
 {
     private ChatMessage? _picked;
+    private ChatMessage? _jumped;
     private readonly List<ChatMessage> _held = new();
 
     private void ChatRow_Click(object sender, MouseButtonEventArgs e)
@@ -23,19 +25,85 @@ public partial class MainWindow
 
         if (IsInside(row, HighlightFeedList))
         {
-            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift
-                && FindMessage(row) is { } highlight)
-                ViewHighlight(highlight);
+            e.Handled = true;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+                return;
+            if (FindMessage(row) is { } highlight)
+                AckHighlight(highlight);
+            return;
+        }
+
+        if (FindMessage(row) is not { } msg)
+            return;
+        if (msg.Jumped || msg.ReplyCue)
+        {
+            ClearRowMarks(msg);
             e.Handled = true;
             return;
         }
 
         if (!IsInside(row, ChatList))
             return;
-        if (FindMessage(row) is not { } msg)
-            return;
         PickMessage(msg);
         e.Handled = true;
+    }
+
+    private void ChatRow_PreviewRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != ModifierKeys.Shift)
+            return;
+        if (sender is not FrameworkElement row || !IsInside(row, HighlightFeedList))
+            return;
+        if (FindMessage(row) is not { } msg)
+            return;
+        ViewHighlight(msg);
+        e.Handled = true;
+    }
+
+    private void ClearRowMarks(ChatMessage msg)
+    {
+        if (msg.Jumped)
+        {
+            msg.Jumped = false;
+            if (ReferenceEquals(_jumped, msg))
+                _jumped = null;
+        }
+
+        if (!msg.ReplyCue)
+            return;
+        msg.CueDismissed = true;
+        RestyleSpeech(msg);
+    }
+
+    private void MarkJumped(ChatMessage msg)
+    {
+        if (!ReferenceEquals(_jumped, msg))
+        {
+            if (_jumped != null)
+                _jumped.Jumped = false;
+            _jumped = msg;
+        }
+
+        msg.Jumped = true;
+    }
+
+    private void ScrollMessageHome(ChatMessage msg)
+    {
+        void Try(ItemsControl list)
+        {
+            if (list.ItemsSource is System.Collections.IList rows && rows.Contains(msg))
+                ScrollToMessage(list, msg);
+        }
+
+        Try(ChatList);
+        Try(DuoTwitchList);
+        Try(DuoYouTubeList);
+        Try(TwitchIrcList);
+        Try(UserList);
+        Try(CopiedList);
+        Try(LogViewerList);
+        Try(PracticeList);
+        Try(HighlightFeedList);
     }
 
     private void PickMessage(ChatMessage msg)

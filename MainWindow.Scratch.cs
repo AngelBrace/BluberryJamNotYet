@@ -24,13 +24,17 @@ public partial class MainWindow
         NoRoomPage.Visibility = view == "room" ? Visibility.Visible : Visibility.Collapsed;
         PaintPad.Visibility = view == "paint" ? Visibility.Visible : Visibility.Collapsed;
         CopiedPage.Visibility = view == "copied" ? Visibility.Visible : Visibility.Collapsed;
+        StatsPage.Visibility = view == "stats" ? Visibility.Visible : Visibility.Collapsed;
         NotesPage.Visibility = view == "notes" ? Visibility.Visible : Visibility.Collapsed;
         HighlightTab(ScratchNoRoom, view == "room");
         HighlightTab(ScratchPaint, view == "paint");
         HighlightTab(ScratchCopied, view == "copied");
+        HighlightTab(ScratchStats, view == "stats");
         HighlightTab(ScratchNotes, view == "notes");
         if (view == "notes")
             RefreshNotes();
+        if (view == "stats")
+            RefreshScratchStats();
         if (_currentTab != "scratch")
             return;
         if (view == "paint")

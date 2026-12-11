@@ -352,7 +352,7 @@
                             <DockPanel Margin="0,0,0,12">
                                 <CheckBox x:Name="CapsToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                                           Checked="Setting_Changed" Unchecked="Setting_Changed"
-                                          ToolTip="Warn before a message whose letters are all caps, or that has a word in all caps. Off sends the line as typed."/>
+                                          ToolTip="Warn when one sentence has more than one word in all caps. A single shouted word, or a word with only the first letter capped, does not warn. Off sends the line as typed."/>
                                 <TextBlock Text="Caps Filter" Foreground="{DynamicResource ThemeText}" VerticalAlignment="Center"/>
                             </DockPanel>
                         </StackPanel>

@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace BluberryJam;
@@ -112,15 +114,15 @@ public partial class MainWindow
             soundOn.Unchecked += (_, _) => SaveNoticeRows();
             var chord = new ComboBox
             {
-                Width = 128,
+                Width = 176,
                 Height = 26,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Tag = choice,
                 ToolTip = "Two or three bell notes played together."
             };
             foreach (var item in Notices.Chords)
-                chord.Items.Add(item.Name);
-            chord.SelectedItem = Notices.ChordName(choice.Chord);
+                chord.Items.Add(Notices.ChordCaption(item.Name));
+            chord.SelectedItem = Notices.ChordCaption(Notices.ChordName(choice.Chord));
             chord.SelectionChanged += (_, _) => SaveNoticeRows();
             var test = new Button
             {
@@ -524,6 +526,8 @@ public partial class MainWindow
             ToolTip = ping.Reply
         };
         button.Click += GiftButton_Click;
+        button.MouseMove += GiftButton_BlankMove;
+        button.MouseLeave += ChatRow_BlankLeave;
         ping.Button = button;
         GiftButtons.Children.Add(button);
         PaintGift(ping);
@@ -624,7 +628,7 @@ public partial class MainWindow
 
     private void PaintGiftTab()
     {
-        var rows = _unseenHighlights.TryGetValue("gifts", out var giftRows) ? giftRows.Count : 0;
+        var rows = UnreadHighlightCount("gifts");
         var waitingCount = _gifts.Count(item => !item.Replied);
         HighlightModeGifts.Content = rows > 1 ? $"Gifts/Subs {rows}" : "Gifts/Subs";
         var selected = _highlightFeed == "gifts";
@@ -660,9 +664,178 @@ public partial class MainWindow
         return FillSupportNick(reply, nick);
     }
 
+    private Window? _messagePopup;
+    private Window? _messagePopupOwner;
+    private FrameworkElement? _messagePopupPanel;
+    private bool _messagePopupReady;
+    private FrameworkElement? _messageAnchor;
+    private bool _messagePopupHover;
+    private bool _messagePopupInside;
+    private DispatcherTimer? _messagePopupHide;
+    private FrameworkElement? _messageTipHost;
+    private DispatcherTimer? _messageRestTimer;
+    private EventHandler? _messageRestTick;
+    private FrameworkElement? _messageRestAnchor;
+    private string _messageRestName = "";
+    private Point _messageRestPoint;
+    private int _messageRestToken;
+    private FrameworkElement? _messagePopupBody;
+    private ScrollViewer? _messagePopupScroll;
+    private bool _messagePopupResizing;
+    private int _messageResizeEdges;
+    private Point _messageResizeMouse;
+    private double _messageResizeX;
+    private double _messageResizeY;
+    private double _messageResizeWidth;
+    private double _messageResizeHeight;
+    private double _currentMessagesWidth;
+    private double _currentMessagesHeight;
+    private const double MessageResizeBand = 8;
+    private const double MessageSizeMinWidth = 80;
+    private const double MessageSizeMinHeight = 48;
+    private const int MessageEdgeLeft = 1;
+    private const int MessageEdgeRight = 2;
+    private const int MessageEdgeTop = 4;
+    private const int MessageEdgeBottom = 8;
+
     private void ShowCurrentMessages(ChatMessage message, FrameworkElement element)
     {
-        var name = (message.User ?? "").Trim();
+        ShowMessagesPopup(message.User ?? "", element, hover: false);
+    }
+
+    private void ChatRow_BlankMove(object sender, MouseEventArgs e)
+    {
+        if (sender is not FrameworkElement row)
+            return;
+        NoteBlankMessagesHover(row, e);
+    }
+
+    private void GiftButton_BlankMove(object sender, MouseEventArgs e)
+    {
+        if (sender is not Button { Tag: GiftPing } button)
+            return;
+        NoteBlankMessagesHover(button, e);
+    }
+
+    // Opens only after the pointer has rested on one blank pixel. Each move restarts the two seconds.
+    private void NoteBlankMessagesHover(FrameworkElement host, MouseEventArgs e)
+    {
+        if (!IsBlankMessageHit(e.OriginalSource as DependencyObject, host)
+            || !TryMessagesHoverName(host, out var name))
+        {
+            if (ReferenceEquals(_messageRestAnchor, host))
+                CancelMessagesRest();
+            if (ReferenceEquals(_messageAnchor, host))
+                ScheduleMessagesHide();
+            return;
+        }
+
+        if (ReferenceEquals(_messageAnchor, host) && _messagePopup?.IsVisible == true)
+        {
+            CancelMessagesHide();
+            CancelMessagesRest();
+            return;
+        }
+
+        var point = e.GetPosition(host);
+        if (_messageRestTimer?.IsEnabled == true
+            && ReferenceEquals(_messageRestAnchor, host)
+            && _messageRestPoint == point)
+            return;
+
+        _messageRestPoint = point;
+        _messageRestAnchor = host;
+        _messageRestName = name;
+        var token = ++_messageRestToken;
+        _messageRestTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        if (_messageRestTick != null)
+            _messageRestTimer.Tick -= _messageRestTick;
+        _messageRestTick = (_, _) => FinishMessagesRest(token);
+        _messageRestTimer.Tick += _messageRestTick;
+        _messageRestTimer.Stop();
+        _messageRestTimer.Start();
+    }
+
+    private void ChatRow_BlankLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is not FrameworkElement row)
+            return;
+        if (ReferenceEquals(_messageRestAnchor, row))
+            CancelMessagesRest();
+        if (ReferenceEquals(_messageAnchor, row))
+            ScheduleMessagesHide();
+    }
+
+    private static bool TryMessagesHoverName(FrameworkElement host, out string name)
+    {
+        if (host is Button { Tag: GiftPing ping })
+        {
+            name = (ping.Nick ?? "").Trim();
+            return name.Length > 0;
+        }
+
+        name = "";
+        if (FindMessage(host) is not { } msg)
+            return false;
+        name = (msg.User ?? "").Trim();
+        return name.Length > 0 && !msg.IsChannelButton && msg.TimerHome.Length == 0;
+    }
+
+    private void FinishMessagesRest(int token)
+    {
+        if (token != _messageRestToken)
+            return;
+        var anchor = _messageRestAnchor;
+        var expected = _messageRestName;
+        CancelMessagesRest();
+        if (anchor == null || expected.Length == 0 || !anchor.IsMouseOver)
+            return;
+        if (Mouse.DirectlyOver is not DependencyObject over || !IsBlankMessageHit(over, anchor))
+            return;
+        if (!TryMessagesHoverName(anchor, out var name))
+            return;
+        if (!name.Equals(expected, StringComparison.OrdinalIgnoreCase))
+            return;
+        ShowMessagesPopup(name, anchor, hover: true);
+    }
+
+    private void CancelMessagesRest()
+    {
+        _messageRestTimer?.Stop();
+        _messageRestAnchor = null;
+        _messageRestName = "";
+        _messageRestToken++;
+    }
+
+    private static bool IsBlankMessageHit(DependencyObject? source, FrameworkElement host)
+    {
+        if (source == null)
+            return false;
+        for (var node = source; node != null && !ReferenceEquals(node, host); node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is Button or Image or TextBlock or PieceText or Shape)
+                return false;
+            if (node is Border { Child: Image })
+                return false;
+        }
+
+        return true;
+    }
+
+    private void ShowMessagesPopup(string name, FrameworkElement anchor, bool hover)
+    {
+        name = (name ?? "").Trim().TrimStart('@');
+        if (name.Length == 0 || anchor == null)
+            return;
+        if (!hover)
+            CancelMessagesRest();
+        if (hover && ReferenceEquals(_messageAnchor, anchor) && _messagePopup?.IsVisible == true)
+        {
+            CancelMessagesHide();
+            return;
+        }
+
+        CloseMessagesPopup();
         var lines = RecentMessages(name);
         var words = 0;
         foreach (var msg in Messages)
@@ -671,7 +844,8 @@ public partial class MainWindow
                 continue;
             words += ChatMessage.ReadWords(msg).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
         }
-        var stack = new StackPanel { Width = 500 };
+
+        var body = new DockPanel { LastChildFill = true };
         var title = new DockPanel { Margin = new Thickness(0, 0, 0, 8), LastChildFill = true };
         var spoken = new TextBlock
         {
@@ -688,26 +862,40 @@ public partial class MainWindow
             FontWeight = FontWeights.SemiBold,
             Foreground = TryFindResource("ThemeText") as Brush ?? Brushes.White
         });
-        stack.Children.Add(title);
+        DockPanel.SetDock(title, Dock.Top);
+        body.Children.Add(title);
+        var messages = new StackPanel();
         if (lines.Count == 0)
         {
-            stack.Children.Add(new TextBlock
+            messages.Children.Add(new TextBlock
             {
                 Text = "No recent messages.",
                 Foreground = TryFindResource("ThemeMuted") as Brush ?? Brushes.Gray
             });
         }
 
-        var messages = new StackPanel();
         foreach (var line in lines)
         {
-            messages.Children.Add(new TextBlock
+            var captured = line;
+            var clock = LogStamp.RowClock(captured.Time);
+            var text = (captured.Text ?? "").Trim();
+            var shown = clock.Length == 0 ? text : clock + "  " + text;
+            var block = new TextBlock
             {
-                Text = line,
+                Text = shown,
                 TextWrapping = TextWrapping.Wrap,
+                Cursor = Cursors.Hand,
                 Margin = new Thickness(0, 0, 0, 6),
                 Foreground = TryFindResource("ThemeText") as Brush ?? Brushes.White
-            });
+            };
+            block.PreviewMouseLeftButtonDown += (_, args) =>
+            {
+                args.Handled = true;
+                CloseMessagesPopup();
+                MarkJumped(captured);
+                ScrollMessageHome(captured);
+            };
+            messages.Children.Add(block);
         }
 
         var scroll = new ScrollViewer
@@ -716,7 +904,7 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = messages
         };
-        stack.Children.Add(scroll);
+        body.Children.Add(scroll);
         var card = new Border
         {
             Padding = new Thickness(12),
@@ -724,28 +912,690 @@ public partial class MainWindow
             BorderThickness = new Thickness(1),
             Background = TryFindResource("ThemeWindow") as Brush ?? Brushes.Black,
             BorderBrush = TryFindResource("ThemeBorder") as Brush ?? Brushes.Gray,
-            Child = stack
+            Child = body
         };
-        var popup = new System.Windows.Controls.Primitives.Popup
+        if (hover)
         {
-            PlacementTarget = element,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
-            StaysOpen = false,
+            card.MouseEnter += (_, _) =>
+            {
+                _messagePopupInside = true;
+                CancelMessagesHide();
+            };
+            card.MouseLeave += (_, _) =>
+            {
+                _messagePopupInside = false;
+                ScheduleMessagesHide();
+            };
+        }
+
+        var home = WindowOf(anchor);
+        var panel = MessagesPopupPanel(anchor);
+        var center = MessagesPopupCenters(anchor);
+        _messagePopupBody = body;
+        _messagePopupScroll = scroll;
+        var sized = FitMessagesCard(panel, body, title, scroll, card);
+        // A floated panel owns this window, the same way Bluberry Messages and
+        // Chatter Notes do, so the card stays on that window.
+        // AllowsTransparency leaves no system resize border, so the edges are
+        // dragged by hand. SizeToContent stays on until a size is saved or a drag starts.
+        var window = new Window
+        {
+            Owner = home,
+            Title = "",
+            WindowStyle = WindowStyle.None,
             AllowsTransparency = true,
-            Child = card
+            Background = Brushes.Transparent,
+            ShowInTaskbar = false,
+            ShowActivated = !hover,
+            Focusable = !hover,
+            ResizeMode = ResizeMode.NoResize,
+            SizeToContent = sized == null ? SizeToContent.WidthAndHeight : SizeToContent.Manual,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Content = card
         };
-        popup.Opened += (_, _) =>
+        if (sized is Size size)
+        {
+            window.Width = size.Width;
+            window.Height = size.Height;
+        }
+
+        window.PreviewMouseMove += MessagesPopup_ResizeMove;
+        window.PreviewMouseLeftButtonDown += MessagesPopup_ResizeDown;
+        window.PreviewMouseLeftButtonUp += MessagesPopup_ResizeUp;
+        window.LostMouseCapture += MessagesPopup_ResizeLost;
+        window.MouseLeave += MessagesPopup_ResizeLeave;
+        window.Closed += MessagesPopup_Closed;
+        if (!hover)
+            window.Deactivated += MessagesPopup_Deactivated;
+        _messagePopup = window;
+        _messageAnchor = anchor;
+        _messagePopupHover = hover;
+        _messagePopupInside = false;
+        _messagePopupReady = false;
+        if (hover && anchor is Button tipHost)
+        {
+            _messageTipHost = tipHost;
+            ToolTipService.SetIsEnabled(tipHost, false);
+        }
+
+        AttachMessagesPopupFollow(home, panel);
+        window.Opacity = 0;
+        window.ContentRendered += (_, _) =>
+        {
+            if (!ReferenceEquals(_messagePopup, window))
+                return;
+            PlaceMessagesPopup(window, anchor, panel, center);
+            if (hover)
+                NoteMessagesPopupUnderPointer(window);
             scroll.Dispatcher.BeginInvoke(() =>
             {
+                if (!scroll.IsVisible)
+                    return;
                 scroll.UpdateLayout();
                 scroll.ScrollToEnd();
             }, DispatcherPriority.ContextIdle);
-        popup.IsOpen = true;
+        };
+        try
+        {
+            if (PresentationSource.FromVisual(panel) != null)
+            {
+                var origin = panel.PointToScreen(new Point(0, 0));
+                window.Left = origin.X;
+                window.Top = origin.Y;
+            }
+
+            window.Show();
+            window.UpdateLayout();
+            PlaceMessagesPopup(window, anchor, panel, center);
+            if (hover)
+                NoteMessagesPopupUnderPointer(window);
+        }
+        catch (InvalidOperationException)
+        {
+            CloseMessagesPopup();
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_messagePopup, window))
+            {
+                window.Opacity = 1;
+                _messagePopupReady = true;
+            }
+        }
     }
 
-    private List<string> RecentMessages(string name)
+    // Message buttons and the per-user panel are centered. Chat, highlights,
+    // copied, the log, and gift buttons sit beside the row when that fits.
+    // A nick-list hover or menu is centered in the IRC chat, not beside the nick.
+    private bool MessagesPopupCenters(FrameworkElement anchor)
     {
-        var found = new List<(DateTime At, string Time, string Text)>();
+        return IsInside(anchor, ChatList) || IsInside(anchor, UserList) || IsInside(anchor, UserPanel)
+            || IsInside(anchor, IrcNickList) || IsInside(anchor, IrcNickHost);
+    }
+
+    private FrameworkElement MessagesPopupPanel(FrameworkElement anchor)
+    {
+        if (anchor is Button { Tag: GiftPing } || IsInside(anchor, GiftButtons))
+            return HighlightsPage;
+        if (IsInside(anchor, UserPanel))
+            return UserPanel;
+        if (IsInside(anchor, ChatList))
+            return LogHost;
+        if (IsInside(anchor, DuoTwitchList))
+            return DuoTwitchList;
+        if (IsInside(anchor, DuoYouTubeList))
+            return DuoYouTubeList;
+        // The nick column is too narrow to keep the saved card width. Use this
+        // IRC window's chat list so the open and the resize share those bounds.
+        if (IsInside(anchor, IrcNickList) || IsInside(anchor, IrcNickHost))
+            return IrcChatMessagesPanel();
+        if (IsInside(anchor, TwitchIrcList))
+            return TwitchIrcList;
+        if (IsInside(anchor, PracticeList))
+            return PracticeList;
+        if (IsInside(anchor, HighlightFeedList) || IsInside(anchor, LinkList) || IsInside(anchor, GiftHost))
+            return HighlightsPage;
+        if (IsInside(anchor, CopiedList))
+            return CopiedPage;
+        if (IsInside(anchor, LogViewerList))
+            return LogViewerPage;
+        for (DependencyObject node = anchor; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ItemsControl list)
+                return list;
+        }
+
+        return anchor;
+    }
+
+    // Nick-list opens stay on this IRC window. The readable chat list is the
+    // bounds when it is on screen. IRCMonitor collapses that list, so the wide
+    // chat column beside the nicks is used instead. Never the nick column.
+    private FrameworkElement IrcChatMessagesPanel()
+    {
+        if (TwitchIrcList.IsVisible && TwitchIrcList.ActualWidth >= 40 && TwitchIrcList.ActualHeight >= 40)
+            return TwitchIrcList;
+        if (VisualTreeHelper.GetParent(TwitchIrcList) is FrameworkElement chat
+            && chat.IsVisible
+            && chat.ActualWidth >= 40
+            && chat.ActualHeight >= 40)
+            return chat;
+        return TwitchIrcList;
+    }
+
+    // Null keeps today's size-to-content card. A saved size is the window's outer
+    // width and height, clamped to this panel for this open only.
+    private Size? FitMessagesCard(FrameworkElement panel, FrameworkElement body, FrameworkElement title, ScrollViewer scroll, Border card)
+    {
+        var hostW = panel.ActualWidth;
+        var hostH = panel.ActualHeight;
+        if (hostW < 40)
+            hostW = 320;
+        if (hostH < 40)
+            hostH = 240;
+        const double inset = 8;
+        var maxW = Math.Max(80, hostW - inset);
+        var maxH = Math.Max(48, hostH - inset);
+        card.MaxWidth = hostW;
+        card.MaxHeight = hostH;
+        card.ClipToBounds = true;
+        if (HasCurrentMessagesSize(out var savedW, out var savedH))
+        {
+            body.ClearValue(FrameworkElement.WidthProperty);
+            scroll.MaxHeight = double.PositiveInfinity;
+            return new Size(Math.Min(savedW, hostW), Math.Min(savedH, hostH));
+        }
+
+        var chromeX = card.Padding.Left + card.Padding.Right + card.BorderThickness.Left + card.BorderThickness.Right;
+        var chromeY = card.Padding.Top + card.Padding.Bottom + card.BorderThickness.Top + card.BorderThickness.Bottom;
+        body.Width = Math.Max(40, Math.Min(500, maxW - chromeX));
+        title.Measure(new Size(body.Width, double.PositiveInfinity));
+        var header = title.DesiredSize.Height + title.Margin.Top + title.Margin.Bottom;
+        if (header < 1)
+            header = 28;
+        scroll.MaxHeight = Math.Max(0, Math.Min(300, maxH - chromeY - header));
+        return null;
+    }
+
+    private bool HasCurrentMessagesSize(out double width, out double height)
+    {
+        width = _currentMessagesWidth;
+        height = _currentMessagesHeight;
+        return width >= MessageSizeMinWidth && height >= MessageSizeMinHeight
+            && !double.IsNaN(width) && !double.IsInfinity(width)
+            && !double.IsNaN(height) && !double.IsInfinity(height);
+    }
+
+    private void MessagesPopup_ResizeMove(object sender, MouseEventArgs e)
+    {
+        if (sender is not Window window || !ReferenceEquals(_messagePopup, window))
+            return;
+        if (_messagePopupResizing)
+        {
+            var panel = _messagePopupPanel;
+            if (panel == null)
+                return;
+            var mouse = Mouse.GetPosition(panel);
+            ApplyMessagesResize(window, mouse.X - _messageResizeMouse.X, mouse.Y - _messageResizeMouse.Y);
+            e.Handled = true;
+            return;
+        }
+
+        var edges = MessageResizeEdges(e.GetPosition(window), window.ActualWidth, window.ActualHeight);
+        window.Cursor = edges == 0 ? null : MessageResizeCursor(edges);
+    }
+
+    private void MessagesPopup_ResizeDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Window window || !ReferenceEquals(_messagePopup, window) || _messagePopupPanel == null)
+            return;
+        var edges = MessageResizeEdges(e.GetPosition(window), window.ActualWidth, window.ActualHeight);
+        if (edges == 0)
+            return;
+        e.Handled = true;
+        BeginMessagesResize(window, edges);
+    }
+
+    private void MessagesPopup_ResizeUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Window window || !_messagePopupResizing)
+            return;
+        e.Handled = true;
+        FinishMessagesResize(window);
+    }
+
+    private void MessagesPopup_ResizeLost(object sender, MouseEventArgs e)
+    {
+        if (sender is Window window)
+            FinishMessagesResize(window);
+    }
+
+    private void MessagesPopup_ResizeLeave(object sender, MouseEventArgs e)
+    {
+        if (_messagePopupResizing)
+            return;
+        if (sender is Window window)
+            window.Cursor = null;
+    }
+
+    private void BeginMessagesResize(Window window, int edges)
+    {
+        var panel = _messagePopupPanel;
+        if (panel == null || edges == 0 || PresentationSource.FromVisual(panel) == null)
+            return;
+        var width = window.ActualWidth > 1 ? window.ActualWidth : window.Width;
+        var height = window.ActualHeight > 1 ? window.ActualHeight : window.Height;
+        if (width < 1 || height < 1 || double.IsNaN(width) || double.IsNaN(height))
+            return;
+
+        Point origin;
+        try
+        {
+            origin = panel.PointFromScreen(window.PointToScreen(new Point(0, 0)));
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        // Lock the current outer size before clearing the content caps, so the
+        // card does not jump to the width of an unwrapped line.
+        window.SizeToContent = SizeToContent.Manual;
+        window.Width = width;
+        window.Height = height;
+        if (_messagePopupBody != null)
+            _messagePopupBody.ClearValue(FrameworkElement.WidthProperty);
+        if (_messagePopupScroll != null)
+            _messagePopupScroll.MaxHeight = double.PositiveInfinity;
+        if (window.Content is FrameworkElement card)
+        {
+            card.ClearValue(FrameworkElement.MaxWidthProperty);
+            card.ClearValue(FrameworkElement.MaxHeightProperty);
+        }
+
+        _messagePopupResizing = true;
+        _messageResizeEdges = edges;
+        _messageResizeMouse = Mouse.GetPosition(panel);
+        _messageResizeX = origin.X;
+        _messageResizeY = origin.Y;
+        _messageResizeWidth = width;
+        _messageResizeHeight = height;
+        CancelMessagesHide();
+        Mouse.OverrideCursor = MessageResizeCursor(edges);
+        if (!window.CaptureMouse())
+        {
+            _messagePopupResizing = false;
+            Mouse.OverrideCursor = null;
+        }
+    }
+
+    private void ApplyMessagesResize(Window window, double dx, double dy)
+    {
+        var panel = _messagePopupPanel;
+        if (panel == null)
+            return;
+        var hostW = panel.ActualWidth;
+        var hostH = panel.ActualHeight;
+        if (hostW < 1 || hostH < 1)
+            return;
+
+        var edges = _messageResizeEdges;
+        var left = _messageResizeX;
+        var top = _messageResizeY;
+        var right = _messageResizeX + _messageResizeWidth;
+        var bottom = _messageResizeY + _messageResizeHeight;
+        if ((edges & MessageEdgeLeft) != 0)
+            left += dx;
+        if ((edges & MessageEdgeRight) != 0)
+            right += dx;
+        if ((edges & MessageEdgeTop) != 0)
+            top += dy;
+        if ((edges & MessageEdgeBottom) != 0)
+            bottom += dy;
+
+        var minW = Math.Min(MessageSizeMinWidth, hostW);
+        var minH = Math.Min(MessageSizeMinHeight, hostH);
+        if ((edges & MessageEdgeLeft) != 0)
+            left = Math.Max(0, left);
+        if ((edges & MessageEdgeTop) != 0)
+            top = Math.Max(0, top);
+        if ((edges & MessageEdgeRight) != 0)
+            right = Math.Min(hostW, right);
+        if ((edges & MessageEdgeBottom) != 0)
+            bottom = Math.Min(hostH, bottom);
+
+        if (right - left < minW)
+        {
+            if ((edges & MessageEdgeLeft) != 0 && (edges & MessageEdgeRight) == 0)
+                left = right - minW;
+            else
+                right = left + minW;
+        }
+
+        if (bottom - top < minH)
+        {
+            if ((edges & MessageEdgeTop) != 0 && (edges & MessageEdgeBottom) == 0)
+                top = bottom - minH;
+            else
+                bottom = top + minH;
+        }
+
+        left = Math.Max(0, left);
+        top = Math.Max(0, top);
+        right = Math.Min(hostW, right);
+        bottom = Math.Min(hostH, bottom);
+        var width = Math.Max(1, right - left);
+        var height = Math.Max(1, bottom - top);
+        if ((edges & (MessageEdgeLeft | MessageEdgeTop)) != 0)
+        {
+            try
+            {
+                var screen = panel.PointToScreen(new Point(left, top));
+                if ((edges & MessageEdgeLeft) != 0)
+                    window.Left = screen.X;
+                if ((edges & MessageEdgeTop) != 0)
+                    window.Top = screen.Y;
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+        }
+
+        window.Width = width;
+        window.Height = height;
+    }
+
+    private void FinishMessagesResize(Window window)
+    {
+        if (!_messagePopupResizing)
+            return;
+        _messagePopupResizing = false;
+        _messageResizeEdges = 0;
+        Mouse.OverrideCursor = null;
+        window.Cursor = null;
+        if (Mouse.Captured == window)
+            window.ReleaseMouseCapture();
+        if (!ReferenceEquals(_messagePopup, window))
+            return;
+
+        var width = window.Width;
+        var height = window.Height;
+        if (double.IsNaN(width) || width < 1)
+            width = window.ActualWidth;
+        if (double.IsNaN(height) || height < 1)
+            height = window.ActualHeight;
+        var moved = Math.Abs(width - _messageResizeWidth) >= 0.5 || Math.Abs(height - _messageResizeHeight) >= 0.5;
+        if (moved)
+            RememberCurrentMessagesSize(width, height);
+        if (!_messagePopupHover)
+            return;
+        if (window.IsMouseOver)
+        {
+            _messagePopupInside = true;
+            CancelMessagesHide();
+            return;
+        }
+
+        ScheduleMessagesHide();
+    }
+
+    // The panel fit must not write these. A finished drag is the only writer.
+    private void RememberCurrentMessagesSize(double width, double height)
+    {
+        width = Math.Round(width);
+        height = Math.Round(height);
+        if (width < MessageSizeMinWidth || height < MessageSizeMinHeight)
+            return;
+        var panel = _messagePopupPanel;
+        if (panel != null)
+        {
+            // Flush with this panel means the open was shrunk to fit. Keep a larger saved side.
+            if (panel.ActualWidth > 1 && width >= Math.Round(panel.ActualWidth) - 1 && _currentMessagesWidth > width)
+                width = _currentMessagesWidth;
+            if (panel.ActualHeight > 1 && height >= Math.Round(panel.ActualHeight) - 1 && _currentMessagesHeight > height)
+                height = _currentMessagesHeight;
+        }
+
+        if (Math.Abs(width - _currentMessagesWidth) < 0.5 && Math.Abs(height - _currentMessagesHeight) < 0.5)
+            return;
+        _currentMessagesWidth = width;
+        _currentMessagesHeight = height;
+        if (_saveReady)
+            SaveFavoriteLists();
+    }
+
+    private static int MessageResizeEdges(Point pos, double width, double height)
+    {
+        if (width < 1 || height < 1 || pos.X < -MessageResizeBand || pos.Y < -MessageResizeBand)
+            return 0;
+        if (pos.X > width + MessageResizeBand || pos.Y > height + MessageResizeBand)
+            return 0;
+        var edges = 0;
+        if (pos.X <= MessageResizeBand)
+            edges |= MessageEdgeLeft;
+        else if (pos.X >= width - MessageResizeBand)
+            edges |= MessageEdgeRight;
+        if (pos.Y <= MessageResizeBand)
+            edges |= MessageEdgeTop;
+        else if (pos.Y >= height - MessageResizeBand)
+            edges |= MessageEdgeBottom;
+        return edges;
+    }
+
+    private static Cursor MessageResizeCursor(int edges)
+    {
+        var horizontal = (edges & (MessageEdgeLeft | MessageEdgeRight)) != 0;
+        var vertical = (edges & (MessageEdgeTop | MessageEdgeBottom)) != 0;
+        if (horizontal && vertical)
+        {
+            var northwest = (edges & MessageEdgeLeft) != 0 && (edges & MessageEdgeTop) != 0
+                || (edges & MessageEdgeRight) != 0 && (edges & MessageEdgeBottom) != 0;
+            return northwest ? Cursors.SizeNWSE : Cursors.SizeNESW;
+        }
+
+        if (horizontal)
+            return Cursors.SizeWE;
+        if (vertical)
+            return Cursors.SizeNS;
+        return Cursors.Arrow;
+    }
+
+    private void PlaceMessagesPopup(Window window, FrameworkElement anchor, FrameworkElement panel, bool alwaysCenter)
+    {
+        if (_messagePopupResizing || PresentationSource.FromVisual(panel) == null)
+            return;
+        var hostW = panel.ActualWidth;
+        var hostH = panel.ActualHeight;
+        if (hostW < 1 || hostH < 1)
+            return;
+        var popW = window.ActualWidth > 1 ? window.ActualWidth : window.Width;
+        var popH = window.ActualHeight > 1 ? window.ActualHeight : window.Height;
+        if (popW < 1 || popH < 1 || double.IsNaN(popW) || double.IsNaN(popH))
+            return;
+        if (popW > hostW || popH > hostH)
+        {
+            // Fit this open. Leave CurrentMessagesWidth and CurrentMessagesHeight alone.
+            window.SizeToContent = SizeToContent.Manual;
+            window.Width = Math.Min(popW, hostW);
+            window.Height = Math.Min(popH, hostH);
+            popW = window.Width;
+            popH = window.Height;
+            if (_messagePopupBody != null)
+                _messagePopupBody.ClearValue(FrameworkElement.WidthProperty);
+            if (_messagePopupScroll != null)
+                _messagePopupScroll.MaxHeight = double.PositiveInfinity;
+        }
+
+        double x = 0;
+        double y = 0;
+        var beside = false;
+        if (!alwaysCenter && PresentationSource.FromVisual(anchor) != null && anchor.ActualWidth > 0)
+        {
+            try
+            {
+                var row = anchor.TranslatePoint(new Point(0, 0), panel);
+                var tryX = row.X + anchor.ActualWidth + 8;
+                var tryY = row.Y;
+                if (tryX >= 0 && tryY >= 0 && tryX + popW <= hostW && tryY + popH <= hostH)
+                {
+                    x = tryX;
+                    y = tryY;
+                    beside = true;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                beside = false;
+            }
+        }
+
+        if (!beside)
+        {
+            x = Math.Max(0, (hostW - popW) / 2);
+            y = Math.Max(0, (hostH - popH) / 2);
+        }
+
+        x = Math.Max(0, Math.Min(x, Math.Max(0, hostW - popW)));
+        y = Math.Max(0, Math.Min(y, Math.Max(0, hostH - popH)));
+        var screen = panel.PointToScreen(new Point(x, y));
+        window.Left = screen.X;
+        window.Top = screen.Y;
+    }
+
+    private void NoteMessagesPopupUnderPointer(Window window)
+    {
+        var pos = Mouse.GetPosition(window);
+        if (pos.X < 0 || pos.Y < 0 || pos.X > window.ActualWidth || pos.Y > window.ActualHeight)
+            return;
+        _messagePopupInside = true;
+        CancelMessagesHide();
+    }
+
+    private void AttachMessagesPopupFollow(Window owner, FrameworkElement panel)
+    {
+        DetachMessagesPopupFollow();
+        _messagePopupOwner = owner;
+        _messagePopupPanel = panel;
+        owner.LocationChanged += FollowMessagesPopup;
+        owner.SizeChanged += FollowMessagesPopupSize;
+        panel.SizeChanged += FollowMessagesPopupSize;
+    }
+
+    private void DetachMessagesPopupFollow()
+    {
+        if (_messagePopupOwner != null)
+        {
+            _messagePopupOwner.LocationChanged -= FollowMessagesPopup;
+            _messagePopupOwner.SizeChanged -= FollowMessagesPopupSize;
+        }
+
+        if (_messagePopupPanel != null)
+            _messagePopupPanel.SizeChanged -= FollowMessagesPopupSize;
+        _messagePopupOwner = null;
+        _messagePopupPanel = null;
+    }
+
+    private void FollowMessagesPopup(object? sender, EventArgs e)
+    {
+        if (_messagePopup == null || _messageAnchor == null || _messagePopupPanel == null)
+            return;
+        PlaceMessagesPopup(_messagePopup, _messageAnchor, _messagePopupPanel, MessagesPopupCenters(_messageAnchor));
+    }
+
+    private void FollowMessagesPopupSize(object sender, SizeChangedEventArgs e) => FollowMessagesPopup(sender, e);
+
+    private void MessagesPopup_Deactivated(object? sender, EventArgs e)
+    {
+        if (!_messagePopupReady || _messagePopupHover)
+            return;
+        CloseMessagesPopup();
+    }
+
+    private void MessagesPopup_Closed(object? sender, EventArgs e)
+    {
+        if (sender is Window window)
+            window.Closed -= MessagesPopup_Closed;
+        if (_messagePopup == null)
+            return;
+        CloseMessagesPopup();
+    }
+
+    private void ScheduleMessagesHide()
+    {
+        if (!_messagePopupHover || _messagePopupResizing)
+            return;
+        _messagePopupHide ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
+        _messagePopupHide.Stop();
+        _messagePopupHide.Tick -= HideMessagesPopup;
+        _messagePopupHide.Tick += HideMessagesPopup;
+        _messagePopupHide.Start();
+    }
+
+    private void CancelMessagesHide()
+    {
+        _messagePopupHide?.Stop();
+    }
+
+    private void HideMessagesPopup(object? sender, EventArgs e)
+    {
+        _messagePopupHide?.Stop();
+        if (_messagePopupInside || _messagePopupResizing)
+            return;
+        CloseMessagesPopup();
+    }
+
+    private void CloseMessagesPopup()
+    {
+        CancelMessagesHide();
+        if (_messageRestAnchor != null && ReferenceEquals(_messageRestAnchor, _messageAnchor))
+            CancelMessagesRest();
+        var resizing = _messagePopupResizing;
+        _messagePopupResizing = false;
+        _messageResizeEdges = 0;
+        if (resizing || Mouse.OverrideCursor != null)
+            Mouse.OverrideCursor = null;
+        if (Mouse.Captured is Window captured && ReferenceEquals(captured, _messagePopup))
+            captured.ReleaseMouseCapture();
+        _messagePopupInside = false;
+        _messagePopupHover = false;
+        _messagePopupReady = false;
+        _messagePopupBody = null;
+        _messagePopupScroll = null;
+        if (_messageTipHost != null)
+        {
+            ToolTipService.SetIsEnabled(_messageTipHost, true);
+            _messageTipHost = null;
+        }
+
+        DetachMessagesPopupFollow();
+        var window = _messagePopup;
+        _messagePopup = null;
+        _messageAnchor = null;
+        if (window == null)
+            return;
+        window.Closed -= MessagesPopup_Closed;
+        window.Deactivated -= MessagesPopup_Deactivated;
+        window.PreviewMouseMove -= MessagesPopup_ResizeMove;
+        window.PreviewMouseLeftButtonDown -= MessagesPopup_ResizeDown;
+        window.PreviewMouseLeftButtonUp -= MessagesPopup_ResizeUp;
+        window.LostMouseCapture -= MessagesPopup_ResizeLost;
+        window.MouseLeave -= MessagesPopup_ResizeLeave;
+        if (!window.IsVisible)
+            return;
+        try
+        {
+            window.Close();
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private List<ChatMessage> RecentMessages(string name)
+    {
+        var found = new List<(DateTime At, string Time, ChatMessage Message)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Take(IEnumerable<ChatMessage> rows)
         {
@@ -760,21 +1610,19 @@ public partial class MainWindow
                 if (!seen.Add(key))
                     continue;
                 var at = LogStamp.TryRead(row.Time ?? "", out var stamp) ? stamp : DateTime.MinValue;
-                found.Add((at, row.Time ?? "", text));
+                found.Add((at, row.Time ?? "", row));
             }
         }
 
         Take(Messages);
         Take(_ircRows);
+        Take(SavedLog);
+        Take(Copied);
         return found
             .OrderBy(item => item.At)
             .ThenBy(item => item.Time, StringComparer.Ordinal)
             .TakeLast(10)
-            .Select(item =>
-            {
-                var clock = LogStamp.RowClock(item.Time);
-                return clock.Length == 0 ? item.Text : clock + "  " + item.Text;
-            })
+            .Select(item => item.Message)
             .ToList();
     }
 
